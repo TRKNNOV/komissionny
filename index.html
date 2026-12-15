@@ -152,6 +152,38 @@
     .btn-ask-lot { width: 100%; padding: 11px; background: transparent; border: 1.5px solid var(--gold); color: var(--gold); border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer; margin-bottom: 14px; transition: 0.2s; }
     .btn-ask-lot:hover { background: var(--gold-soft); }
 
+    /* Адаптивная кнопка отзывов в шапке (только на ПК) */
+    @media (max-width: 768px) { .desktop-only-btn { display: none !important; } }
+
+    /* Секция отзывов перед подвалом */
+    .reviews-section { margin-top: 48px; padding-top: 28px; border-top: 1px solid var(--border); }
+    .reviews-top-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+    .reviews-heading { margin: 0; font-size: 20px; color: var(--gold); display: flex; align-items: center; gap: 10px; }
+    .rating-pill { background: var(--gold-soft); color: var(--gold); padding: 4px 10px; border-radius: 8px; font-size: 14px; font-weight: 800; }
+    .reviews-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .reviews-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+    @media (max-width: 768px) {
+      .reviews-grid { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 10px; }
+      .reviews-grid .rev-item { min-width: 280px; max-width: 85vw; scroll-snap-align: start; flex-shrink: 0; }
+    }
+
+    .rev-item { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; }
+    .rev-item-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .rev-stars-gold { color: var(--gold); font-size: 16px; letter-spacing: 1px; }
+    .rev-date { font-size: 12px; color: var(--text-muted); }
+    .rev-author-line { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+    .rev-lot-tag { font-size: 12px; color: var(--gold); background: var(--gold-soft); padding: 3px 8px; border-radius: 6px; display: inline-block; margin-bottom: 10px; align-self: flex-start; }
+    .rev-body-text { font-size: 14px; line-height: 1.5; color: var(--text); margin-bottom: 12px; flex: 1; }
+    .rev-thumb-img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); cursor: pointer; margin-bottom: 10px; transition: transform 0.2s; }
+    .rev-thumb-img:hover { transform: scale(1.05); border-color: var(--gold); }
+    .rev-store-reply { background: var(--bg); border-left: 2px solid var(--gold); padding: 8px 10px; border-radius: 0 8px 8px 0; font-size: 12px; color: var(--text-muted); margin-top: auto; }
+
+    /* Выбор звезд в форме отзыва */
+    .star-picker { display: flex; gap: 6px; font-size: 28px; cursor: pointer; user-select: none; }
+    .star-picker span { color: var(--border); transition: color 0.15s; }
+    .star-picker span.active { color: var(--gold); }
+
   </style>
 </head>
 <body>
@@ -164,6 +196,7 @@
     </div>
     <div class="header-actions">
       <button class="icon-btn" onclick="openAboutModal()">О магазине и гарантии</button>
+      <button class="icon-btn desktop-only-btn" onclick="openAllReviewsModal()">★ Отзывы</button>
       <button class="icon-btn" id="themeToggle" onclick="toggleTheme()" title="Сменить тему">☀ / ☾</button>
       <button class="icon-btn cart-btn" onclick="openCartModal()">Корзина (<span id="cartCount">0</span>)</button>
     </div>
@@ -200,6 +233,17 @@
 
   <div id="catalogLoader" class="loader">Загрузка коллекции...</div>
   <div class="grid" id="catalogGrid"></div>
+  <section class="reviews-section" id="reviewsSection">
+    <div class="reviews-top-bar">
+      <h2 class="reviews-heading">Отзывы покупателей <span class="rating-pill" id="avgRatingBadge">★ 5.0</span></h2>
+      <div class="reviews-btns">
+        <button class="icon-btn" onclick="openAllReviewsModal()">Все отзывы (<span id="reviewsTotalCount">0</span>)</button>
+        <button class="icon-btn cart-btn" onclick="openWriteReviewModal()">+ Оставить отзыв</button>
+      </div>
+    </div>
+    <div class="reviews-grid" id="reviewsPreviewGrid"></div>
+  </section>
+
 </main>
 
 <footer>
@@ -304,6 +348,68 @@
   </div>
 </div>
 
+<!-- МОДАЛКА: ВСЕ ОТЗЫВЫ -->
+<div class="modal-backdrop" id="allReviewsModal" onclick="if(event.target===this) closeModal('allReviewsModal')">
+  <div class="modal" style="max-width:680px;">
+    <button class="modal-close" onclick="closeModal('allReviewsModal')">×</button>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px; padding-right:30px;">
+      <h2 style="margin:0; color:var(--gold);">Отзывы о магазине</h2>
+      <button class="icon-btn cart-btn" onclick="closeModal('allReviewsModal'); openWriteReviewModal()">+ Написать отзыв</button>
+    </div>
+    <div id="allReviewsList" style="display:flex; flex-direction:column; gap:12px;"></div>
+  </div>
+</div>
+
+<!-- МОДАЛКА: ОСТАВИТЬ ОТЗЫВ С ФОТО -->
+<div class="modal-backdrop" id="writeReviewModal" onclick="if(event.target===this) closeModal('writeReviewModal')">
+  <div class="modal" style="max-width:480px;">
+    <button class="modal-close" onclick="closeModal('writeReviewModal')">×</button>
+    <h2 style="margin:0 0 12px; color:var(--gold);">Оставить отзыв</h2>
+    
+    <div class="form-group">
+      <label>Ваша оценка *</label>
+      <div class="star-picker" id="starPicker">
+        <span data-val="1" class="active">★</span>
+        <span data-val="2" class="active">★</span>
+        <span data-val="3" class="active">★</span>
+        <span data-val="4" class="active">★</span>
+        <span data-val="5" class="active">★</span>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Ваше имя *</label>
+      <input type="text" id="revAuthor" placeholder="Например: Елена">
+    </div>
+    <div class="form-group">
+      <label>Ваш город</label>
+      <input type="text" id="revCity" placeholder="Например: Балахна или Москва">
+    </div>
+    <div class="form-group">
+      <label>Что вы приобрели (необязательно)</label>
+      <select id="revLotSelect">
+        <option value="">— Выберите лот или оставьте пустым —</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Текст отзыва *</label>
+      <textarea id="revText" rows="3" placeholder="Поделитесь впечатлениями о покупке, упаковке и общении..."></textarea>
+    </div>
+    <div class="form-group">
+      <label>Прикрепить 1 фото (по желанию)</label>
+      <input type="file" id="revPhotoInput" accept="image/*" onchange="handleReviewPhoto(event)">
+      <div id="revPhotoPreview" style="margin-top:8px;"></div>
+    </div>
+    <button class="btn-submit" id="revSubmitBtn" onclick="submitNewReview()">Отправить отзыв</button>
+  </div>
+</div>
+
+<!-- МОДАЛКА: ПРОСМОТР ФОТО ИЗ ОТЗЫВА КРУПНО -->
+<div class="modal-backdrop" id="photoZoomModal" onclick="closeModal('photoZoomModal')">
+  <div style="max-width:92vw; max-height:92vh; position:relative;">
+    <img id="zoomedPhotoImg" src="" style="max-width:100%; max-height:90vh; border-radius:12px; border:2px solid var(--gold);">
+  </div>
+</div>
+
 <script>
   // ВСТАВЬТЕ СЮДА ВАШУ ССЫЛКУ ИЗ GOOGLE APPS SCRIPT (заканчивается на /exec):
   const API_URL = 'https://script.google.com/macros/s/AKfycbzDRHpU7kzzQusmjjbf2FZBANmKdX27ZRgTT15tXZly1mtkd7qE6O7sVUUsyb7pT06c_A/exec';
@@ -336,6 +442,8 @@
       const data = await res.json();
       siteSettings = data.settings || {};
       catalogItems = data.items || [];
+      siteReviews = data.reviews || [];
+      renderReviewsSection();
       applySettingsToUI();
       populateFilters();
       applyFilters();
@@ -954,6 +1062,194 @@
     } finally {
       btn.disabled = false;
       textInput.focus();
+    }
+  }
+
+  let siteReviews = [];
+  let selectedRating = 5;
+  let reviewPhotoBase64 = '';
+
+  // Инициализация клика по звездам
+  document.querySelectorAll('#starPicker span').forEach(star => {
+    star.onclick = () => {
+      selectedRating = Number(star.getAttribute('data-val'));
+      document.querySelectorAll('#starPicker span').forEach(s => {
+        s.classList.toggle('active', Number(s.getAttribute('data-val')) <= selectedRating);
+      });
+    };
+  });
+
+  function createReviewCardElement(rev) {
+    const card = document.createElement('div');
+    card.className = 'rev-item';
+
+    const top = document.createElement('div');
+    top.className = 'rev-item-top';
+    const stars = document.createElement('span');
+    stars.className = 'rev-stars-gold';
+    stars.textContent = '★'.repeat(rev.rating) + '☆'.repeat(5 - rev.rating);
+    const dt = document.createElement('span');
+    dt.className = 'rev-date';
+    dt.textContent = rev.date;
+    top.appendChild(stars);
+    top.appendChild(dt);
+    card.appendChild(top);
+
+    const auth = document.createElement('div');
+    auth.className = 'rev-author-line';
+    auth.textContent = rev.author + (rev.city ? `, г. ${rev.city.replace(/^г\.?\s*/i, '')}` : '');
+    card.appendChild(auth);
+
+    if (rev.lot) {
+      const lot = document.createElement('div');
+      lot.className = 'rev-lot-tag';
+      lot.textContent = 'Куплен: ' + rev.lot;
+      card.appendChild(lot);
+    }
+
+    const body = document.createElement('div');
+    body.className = 'rev-body-text';
+    body.textContent = rev.text;
+    card.appendChild(body);
+
+    if (rev.photo) {
+      const img = document.createElement('img');
+      img.className = 'rev-thumb-img';
+      img.src = rev.photo;
+      img.loading = 'lazy';
+      img.onclick = () => {
+        document.getElementById('zoomedPhotoImg').src = rev.photo;
+        document.getElementById('photoZoomModal').classList.add('open');
+      };
+      card.appendChild(img);
+    }
+
+    if (rev.reply) {
+      const rep = document.createElement('div');
+      rep.className = 'rev-store-reply';
+      rep.innerHTML = `<strong style="color:var(--gold);">Ответ магазина:</strong> ${rev.reply}`;
+      card.appendChild(rep);
+    }
+
+    return card;
+  }
+
+  function renderReviewsSection() {
+    const grid = document.getElementById('reviewsPreviewGrid');
+    const countSpan = document.getElementById('reviewsTotalCount');
+    const avgBadge = document.getElementById('avgRatingBadge');
+
+    countSpan.textContent = siteReviews.length;
+    grid.innerHTML = '';
+
+    if (siteReviews.length === 0) {
+      avgBadge.textContent = '★ 5.0';
+      grid.innerHTML = '<p style="color:var(--text-muted); font-size:14px; grid-column:1/-1;">Отзывов пока нет — станьте первым покупателем, поделившимся впечатлениями!</p>';
+      return;
+    }
+
+    const sum = siteReviews.reduce((acc, r) => acc + r.rating, 0);
+    const avg = (sum / siteReviews.length).toFixed(1);
+    avgBadge.textContent = `★ ${avg}`;
+
+    siteReviews.slice(0, 4).forEach(rev => {
+      grid.appendChild(createReviewCardElement(rev));
+    });
+  }
+
+  function openAllReviewsModal() {
+    const wrap = document.getElementById('allReviewsList');
+    wrap.innerHTML = '';
+    if (siteReviews.length === 0) {
+      wrap.innerHTML = '<p style="color:var(--text-muted); text-align:center; padding:20px 0;">Опубликованных отзывов пока нет.</p>';
+    } else {
+      siteReviews.forEach(rev => wrap.appendChild(createReviewCardElement(rev)));
+    }
+    document.getElementById('allReviewsModal').classList.add('open');
+  }
+
+  function openWriteReviewModal() {
+    const sel = document.getElementById('revLotSelect');
+    sel.innerHTML = '<option value="">— Выберите лот или оставьте пустым —</option>';
+    catalogItems.forEach(item => {
+      sel.add(new Option(`Лот №${item.art}: ${item.title}`, `Лот №${item.art} (${item.title})`));
+    });
+    document.getElementById('writeReviewModal').classList.add('open');
+  }
+
+  function handleReviewPhoto(e) {
+    const file = e.target.files[0];
+    const prev = document.getElementById('revPhotoPreview');
+    prev.innerHTML = '';
+    reviewPhotoBase64 = '';
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const MAX_W = 1000;
+        let w = img.width, h = img.height;
+        if (w > MAX_W) { h *= MAX_W / w; w = MAX_W; }
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+        reviewPhotoBase64 = dataUrl.split(',')[1];
+
+        const thumb = document.createElement('img');
+        thumb.src = dataUrl;
+        thumb.style.cssText = 'width:76px; height:76px; object-fit:cover; border-radius:8px; border:1px solid var(--gold);';
+        prev.appendChild(thumb);
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function submitNewReview() {
+    const author = document.getElementById('revAuthor').value.trim();
+    const text = document.getElementById('revText').value.trim();
+    if (!author || !text) {
+      alert('Пожалуйста, укажите ваше имя и текст отзыва');
+      return;
+    }
+
+    const btn = document.getElementById('revSubmitBtn');
+    btn.disabled = true;
+    btn.textContent = 'Отправка отзыва...';
+
+    try {
+      await fetch(API_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'new_review',
+          rating: selectedRating,
+          author: author,
+          city: document.getElementById('revCity').value.trim(),
+          lot: document.getElementById('revLotSelect').value,
+          text: text,
+          photoBase64: reviewPhotoBase64
+        })
+      });
+
+      document.getElementById('revAuthor').value = '';
+      document.getElementById('revCity').value = '';
+      document.getElementById('revText').value = '';
+      document.getElementById('revPhotoInput').value = '';
+      document.getElementById('revPhotoPreview').innerHTML = '';
+      reviewPhotoBase64 = '';
+
+      closeModal('writeReviewModal');
+      alert('Спасибо за отзыв! После проверки модератором он появится на витрине.');
+    } catch (e) {
+      alert('Ошибка при отправке отзыва. Попробуйте еще раз.');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Отправить отзыв';
     }
   }
 
