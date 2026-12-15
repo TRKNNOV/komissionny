@@ -403,11 +403,18 @@
   </div>
 </div>
 
-<!-- МОДАЛКА: ПРОСМОТР ФОТО ИЗ ОТЗЫВА КРУПНО -->
-<div class="modal-backdrop" id="photoZoomModal" onclick="closeModal('photoZoomModal')">
-  <div style="max-width:92vw; max-height:92vh; position:relative;">
-    <img id="zoomedPhotoImg" src="" style="max-width:100%; max-height:90vh; border-radius:12px; border:2px solid var(--gold);">
+<!-- МОДАЛКА: ПОЛНОЭКРАННАЯ ГАЛЕРЕЯ (СВАЙП + СТРЕЛКИ) -->
+<div class="modal-backdrop" id="photoZoomModal" onclick="if(event.target===this) closeModal('photoZoomModal')">
+  <button type="button" onclick="closeModal('photoZoomModal')" style="position:fixed; top:16px; right:16px; z-index:110; background:rgba(18,19,22,0.85); color:var(--gold); border:1.5px solid var(--gold); width:40px; height:40px; border-radius:50%; font-size:24px; cursor:pointer;">×</button>
+  <div id="zoomCounter" style="position:fixed; top:20px; left:20px; z-index:110; background:rgba(18,19,22,0.85); color:var(--gold); border:1px solid var(--gold); padding:4px 12px; border-radius:20px; font-size:13px; font-weight:700;"></div>
+
+  <button type="button" id="zoomPrevBtn" onclick="event.stopPropagation(); stepZoomPhoto(-1)" style="position:fixed; left:12px; top:50%; transform:translateY(-50%); z-index:110; background:rgba(18,19,22,0.8); color:var(--gold); border:1.5px solid var(--gold); width:44px; height:44px; border-radius:50%; font-size:24px; cursor:pointer;">‹</button>
+  
+  <div id="zoomSwipeArea" style="max-width:92vw; max-height:88vh; display:flex; align-items:center; justify-content:center; touch-action:pan-y;">
+    <img id="zoomedPhotoImg" src="" style="max-width:100%; max-height:86vh; border-radius:12px; border:2px solid var(--gold); user-select:none;">
   </div>
+
+  <button type="button" id="zoomNextBtn" onclick="event.stopPropagation(); stepZoomPhoto(1)" style="position:fixed; right:12px; top:50%; transform:translateY(-50%); z-index:110; background:rgba(18,19,22,0.8); color:var(--gold); border:1.5px solid var(--gold); width:44px; height:44px; border-radius:50%; font-size:24px; cursor:pointer;">›</button>
 </div>
 
 <script>
@@ -693,7 +700,7 @@
       mImg.src = firstPhoto;
       mImg.style.cursor = 'zoom-in';
       mImg.title = 'Нажмите, чтобы увеличить';
-      mImg.onclick = () => openFullPhoto(firstPhoto);
+      mImg.onclick = () => openFullPhoto(item.photos, 0);
       mainMedia.appendChild(mImg);
     } else {
       mainMedia.innerHTML = '<span style="color:var(--text-muted)">Фото загружается</span>';
@@ -709,7 +716,7 @@
       const tImg = document.createElement('img');
       tImg.src = url;
       tBtn.appendChild(tImg);
-      tBtn.onclick = () => switchMedia(tBtn, 'img', url);
+      tBtn.onclick = () => switchMedia(tBtn, 'img', url, item.photos, idx);
       thumbsRow.appendChild(tBtn);
     });
 
@@ -818,7 +825,7 @@
     document.getElementById('detailModal').classList.add('open');
   }
 
-  function switchMedia(btn, type, src) {
+  function switchMedia(btn, type, src, photosList = [], idx = 0) {
     document.querySelectorAll('.thumb-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     const wrap = document.getElementById('detailMainMedia');
@@ -828,7 +835,7 @@
       img.src = src;
       img.style.cursor = 'zoom-in';
       img.title = 'Нажмите, чтобы увеличить';
-      img.onclick = () => openFullPhoto(src);
+      img.onclick = () => openFullPhoto(photosList.length ? photosList : [src], idx);
       wrap.appendChild(img);
     } else {
       const ifr = document.createElement('iframe');
@@ -838,10 +845,57 @@
     }
   }
 
-  function openFullPhoto(url) {
-    document.getElementById('zoomedPhotoImg').src = url;
+  let zoomGalleryList = [];
+  let zoomCurrentIdx = 0;
+  let touchStartX = 0;
+
+  function openFullPhoto(photosArray, startIndex = 0) {
+    zoomGalleryList = Array.isArray(photosArray) ? photosArray : [photosArray];
+    zoomCurrentIdx = startIndex;
+    renderZoomGallery();
     document.getElementById('photoZoomModal').classList.add('open');
   }
+
+  function renderZoomGallery() {
+    if (!zoomGalleryList.length) return;
+    document.getElementById('zoomedPhotoImg').src = zoomGalleryList[zoomCurrentIdx];
+    
+    const hasMultiple = zoomGalleryList.length > 1;
+    document.getElementById('zoomPrevBtn').style.display = hasMultiple ? 'block' : 'none';
+    document.getElementById('zoomNextBtn').style.display = hasMultiple ? 'block' : 'none';
+    
+    const counter = document.getElementById('zoomCounter');
+    counter.style.display = hasMultiple ? 'block' : 'none';
+    if (hasMultiple) counter.textContent = `${zoomCurrentIdx + 1} / ${zoomGalleryList.length}`;
+  }
+
+  function stepZoomPhoto(delta) {
+    if (zoomGalleryList.length <= 1) return;
+    zoomCurrentIdx = (zoomCurrentIdx + delta + zoomGalleryList.length) % zoomGalleryList.length;
+    renderZoomGallery();
+  }
+
+  // Обработка свайпа пальцем на экране телефона
+  const swipeArea = document.getElementById('zoomSwipeArea');
+  swipeArea.addEventListener('touchstart', e => {
+    touchStartX = e.changedTouches[0].screenX;
+  }, { passive: true });
+
+  swipeArea.addEventListener('touchend', e => {
+    const touchEndX = e.changedTouches[0].screenX;
+    const diff = touchStartX - touchEndX;
+    if (Math.abs(diff) > 45) {
+      stepZoomPhoto(diff > 0 ? 1 : -1);
+    }
+  }, { passive: true });
+
+  // Переключение стрелками клавиатуры и выход по Esc на ПК
+  document.addEventListener('keydown', e => {
+    if (!document.getElementById('photoZoomModal').classList.contains('open')) return;
+    if (e.key === 'ArrowRight') stepZoomPhoto(1);
+    if (e.key === 'ArrowLeft') stepZoomPhoto(-1);
+    if (e.key === 'Escape') closeModal('photoZoomModal');
+  });
 
   function toggleCart(art) {
     const idx = cart.findIndex(c => c.art === art);
@@ -1128,7 +1182,7 @@
       img.className = 'rev-thumb-img';
       img.src = rev.photo;
       img.loading = 'lazy';
-      img.onclick = () => {
+      img.onclick = () => openFullPhoto([rev.photo], 0);
         document.getElementById('zoomedPhotoImg').src = rev.photo;
         document.getElementById('photoZoomModal').classList.add('open');
       };
