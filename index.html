@@ -121,7 +121,24 @@
     .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.78); z-index: 100; display: none; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
     .modal-backdrop.open { display: flex; }
     .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; max-width: 820px; width: 100%; max-height: 92vh; overflow-y: auto; position: relative; padding: 24px; }
-    .modal-close { position: absolute; top: 16px; right: 16px; background: var(--bg); border: 1px solid var(--border); color: var(--text); width: 34px; height: 34px; border-radius: 50%; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    /* Единая золотая подсветка для крестиков и стрелок галереи */
+    .modal-close, .zoom-ctrl-btn {
+      transition: background-color 0.2s, color 0.2s, border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+    }
+    .modal-close:hover, .zoom-ctrl-btn:hover {
+      background: var(--gold) !important;
+      color: #121316 !important;
+      border-color: var(--gold) !important;
+      box-shadow: 0 0 14px var(--gold-soft);
+      transform: scale(1.08);
+    }
+    [data-theme="light"] .modal-close:hover, [data-theme="light"] .zoom-ctrl-btn:hover {
+      color: #ffffff !important;
+    }
+    /* Сохраняем вертикальное центрирование для боковых стрелок при увеличении */
+    #zoomPrevBtn:hover, #zoomNextBtn:hover {
+      transform: translateY(-50%) scale(1.08);
+    }
 
     /* Галерея внутри карточки */
     .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
@@ -429,16 +446,16 @@
 
 <!-- МОДАЛКА: ПОЛНОЭКРАННАЯ ГАЛЕРЕЯ (СВАЙП + СТРЕЛКИ) -->
 <div class="modal-backdrop" id="photoZoomModal" onclick="if(event.target===this) closeModal('photoZoomModal')">
-  <button type="button" onclick="closeModal('photoZoomModal')" style="position:fixed; top:16px; right:16px; z-index:110; background:rgba(18,19,22,0.85); color:var(--gold); border:1.5px solid var(--gold); width:40px; height:40px; border-radius:50%; font-size:24px; cursor:pointer;">×</button>
+  <button type="button" class="zoom-ctrl-btn" onclick="closeModal('photoZoomModal')" style="position:fixed; top:16px; right:16px; z-index:110; background:rgba(18,19,22,0.85); color:var(--gold); border:1.5px solid var(--gold); width:40px; height:40px; border-radius:50%; font-size:24px; cursor:pointer;">×</button>
   <div id="zoomCounter" style="position:fixed; top:20px; left:20px; z-index:110; background:rgba(18,19,22,0.85); color:var(--gold); border:1px solid var(--gold); padding:4px 12px; border-radius:20px; font-size:13px; font-weight:700;"></div>
 
-  <button type="button" id="zoomPrevBtn" onclick="event.stopPropagation(); stepZoomPhoto(-1)" style="position:fixed; left:12px; top:50%; transform:translateY(-50%); z-index:110; background:rgba(18,19,22,0.8); color:var(--gold); border:1.5px solid var(--gold); width:44px; height:44px; border-radius:50%; font-size:24px; cursor:pointer;">‹</button>
+  <button type="button" id="zoomPrevBtn" class="zoom-ctrl-btn" onclick="event.stopPropagation(); stepZoomPhoto(-1)" style="position:fixed; left:12px; top:50%; transform:translateY(-50%); z-index:110; background:rgba(18,19,22,0.8); color:var(--gold); border:1.5px solid var(--gold); width:44px; height:44px; border-radius:50%; font-size:24px; cursor:pointer;">‹</button>
   
   <div id="zoomSwipeArea" style="max-width:92vw; max-height:88vh; display:flex; align-items:center; justify-content:center; touch-action:pan-y;">
     <img id="zoomedPhotoImg" src="" style="max-width:100%; max-height:86vh; border-radius:12px; border:2px solid var(--gold); user-select:none;">
   </div>
 
-  <button type="button" id="zoomNextBtn" onclick="event.stopPropagation(); stepZoomPhoto(1)" style="position:fixed; right:12px; top:50%; transform:translateY(-50%); z-index:110; background:rgba(18,19,22,0.8); color:var(--gold); border:1.5px solid var(--gold); width:44px; height:44px; border-radius:50%; font-size:24px; cursor:pointer;">›</button>
+  <button type="button" id="zoomNextBtn" class="zoom-ctrl-btn" onclick="event.stopPropagation(); stepZoomPhoto(1)" style="position:fixed; right:12px; top:50%; transform:translateY(-50%); z-index:110; background:rgba(18,19,22,0.8); color:var(--gold); border:1.5px solid var(--gold); width:44px; height:44px; border-radius:50%; font-size:24px; cursor:pointer;">›</button>
 </div>
 
 <script>
