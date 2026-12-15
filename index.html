@@ -691,9 +691,12 @@
     if (firstPhoto) {
       const mImg = document.createElement('img');
       mImg.src = firstPhoto;
+      mImg.style.cursor = 'zoom-in';
+      mImg.title = 'Нажмите, чтобы увеличить';
+      mImg.onclick = () => openFullPhoto(firstPhoto);
       mainMedia.appendChild(mImg);
     } else {
-      mainMedia.innerHTML = '<span style="color:var(--text-muted)">Нет фото</span>';
+      mainMedia.innerHTML = '<span style="color:var(--text-muted)">Фото загружается</span>';
     }
     leftCol.appendChild(mainMedia);
 
@@ -823,6 +826,9 @@
     if (type === 'img') {
       const img = document.createElement('img');
       img.src = src;
+      img.style.cursor = 'zoom-in';
+      img.title = 'Нажмите, чтобы увеличить';
+      img.onclick = () => openFullPhoto(src);
       wrap.appendChild(img);
     } else {
       const ifr = document.createElement('iframe');
@@ -830,6 +836,11 @@
       ifr.allow = 'autoplay';
       wrap.appendChild(ifr);
     }
+  }
+
+  function openFullPhoto(url) {
+    document.getElementById('zoomedPhotoImg').src = url;
+    document.getElementById('photoZoomModal').classList.add('open');
   }
 
   function toggleCart(art) {
