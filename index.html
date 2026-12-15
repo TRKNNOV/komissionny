@@ -130,6 +130,28 @@
     .social-pill { padding: 8px 14px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-weight: 600; font-size: 13px; }
     .social-pill:hover { border-color: var(--gold); color: var(--gold); }
     .loader { text-align: center; padding: 60px 0; color: var(--gold); font-size: 18px; font-weight: 600; }
+
+    /* Блок публичных вопросов и ответов в карточке */
+    .faq-section { margin-top: 18px; border-top: 1px solid var(--border); padding-top: 14px; }
+    .faq-title { font-size: 15px; font-weight: 700; color: var(--gold); margin: 0 0 10px; }
+    .faq-item { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; font-size: 13px; }
+    .faq-q { font-weight: 700; color: var(--text); margin-bottom: 4px; }
+    .faq-a { color: var(--text-muted); padding-left: 10px; border-left: 2px solid var(--gold); }
+
+    /* Плавающая кнопка чата и модалка переписки */
+    .floating-chat-btn { position: fixed; bottom: 20px; right: 20px; z-index: 90; background: var(--surface); color: var(--gold); border: 1.5px solid var(--gold); padding: 12px 18px; border-radius: 30px; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,0.45); display: flex; align-items: center; gap: 8px; transition: transform 0.2s; }
+    .floating-chat-btn:hover { transform: scale(1.04); background: var(--gold); color: #121316; }
+    [data-theme="light"] .floating-chat-btn:hover { color: #ffffff; }
+
+    .chat-window-box { display: flex; flex-direction: column; gap: 10px; height: 300px; overflow-y: auto; padding: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; margin: 12px 0; }
+    .c-bubble { max-width: 82%; padding: 10px 14px; border-radius: 14px; font-size: 14px; line-height: 1.4; word-wrap: break-word; }
+    .c-client { align-self: flex-end; background: var(--gold); color: #121316; font-weight: 500; border-bottom-right-radius: 4px; }
+    [data-theme="light"] .c-client { color: #ffffff; }
+    .c-seller { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); color: var(--text); border-bottom-left-radius: 4px; }
+    .c-time { display: block; font-size: 10px; opacity: 0.75; margin-top: 4px; }
+    .btn-ask-lot { width: 100%; padding: 11px; background: transparent; border: 1.5px solid var(--gold); color: var(--gold); border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer; margin-bottom: 14px; transition: 0.2s; }
+    .btn-ask-lot:hover { background: var(--gold-soft); }
+
   </style>
 </head>
 <body>
@@ -244,6 +266,44 @@
     <div id="aboutContent" style="font-size:15px; line-height:1.6;"></div>
   </div>
 </div>
+
+<button class="floating-chat-btn" onclick="openChatModal()">💬 Чат с продавцом</button>
+
+<!-- МОДАЛКА: ЖИВОЙ ЧАТ С ПРОДАВЦОМ -->
+<div class="modal-backdrop" id="chatModal" onclick="if(event.target===this) closeChatModal()">
+  <div class="modal" style="max-width:500px;">
+    <button class="modal-close" onclick="closeChatModal()">×</button>
+    <h2 style="margin:0 0 4px; color:var(--gold); font-size:20px;">Диалог с магазином</h2>
+    <div id="chatLotSubtitle" style="font-size:13px; color:var(--text-muted); margin-bottom:10px;">Общий вопрос</div>
+
+    <!-- Блок знакомства (показывается только при первом сообщении) -->
+    <div id="chatIntroFields">
+      <div class="form-group" style="margin-top:8px;">
+        <label>Ваше имя *</label>
+        <input type="text" id="chatUserName" placeholder="Как к вам обращаться">
+      </div>
+      <div class="form-group" style="margin-top:10px;">
+        <label>Контакт для связи (телефон, Max, ВК или почта) *</label>
+        <input type="text" id="chatUserContact" placeholder="Чтобы мы могли уведомить вас об ответе">
+      </div>
+    </div>
+
+    <div class="chat-window-box" id="chatMessagesBox">
+      <div style="text-align:center; color:var(--text-muted); font-size:13px; margin:auto;">
+        Напишите ваш вопрос ниже. Мы ответим вам прямо в этом окне, а также продублируем по указанному контакту.
+      </div>
+    </div>
+
+    <div style="display:flex; gap:8px; margin-top:10px;">
+      <input type="text" id="chatInputText" placeholder="Введите сообщение..." onkeydown="if(event.key==='Enter') sendClientChatMessage()">
+      <button type="button" class="btn-submit" id="chatSendBtn" style="width:auto; margin:0; padding:0 18px;" onclick="sendClientChatMessage()">➤</button>
+    </div>
+    <div style="font-size:11px; color:var(--text-muted); margin-top:8px; text-align:center;">
+      Код вашего диалога: <strong id="chatPinDisplay" style="color:var(--gold);">—</strong>
+    </div>
+  </div>
+</div>
+
 <script>
   // ВСТАВЬТЕ СЮДА ВАШУ ССЫЛКУ ИЗ GOOGLE APPS SCRIPT (заканчивается на /exec):
   const API_URL = 'https://script.google.com/macros/s/AKfycbzDRHpU7kzzQusmjjbf2FZBANmKdX27ZRgTT15tXZly1mtkd7qE6O7sVUUsyb7pT06c_A/exec';
@@ -575,6 +635,15 @@
       rightCol.appendChild(actBtn);
     }
 
+    const askBtn = document.createElement('button');
+    askBtn.className = 'btn-ask-lot';
+    askBtn.textContent = '💬 Задать вопрос / предложить цену';
+    askBtn.onclick = () => {
+      closeModal('detailModal');
+      openChatModal(item.art, item.title);
+    };
+    rightCol.appendChild(askBtn);
+
     const rows = [
       ['Артикул', '№ ' + item.art],
       ['Категория', item.type + (item.name ? ' / ' + item.name : '')],
@@ -606,6 +675,30 @@
       desc.className = 'desc-text';
       desc.textContent = item.description;
       rightCol.appendChild(desc);
+    }
+
+    if (item.faqs && item.faqs.length > 0) {
+      const faqWrap = document.createElement('div');
+      faqWrap.className = 'faq-section';
+      const fTitle = document.createElement('h4');
+      fTitle.className = 'faq-title';
+      fTitle.textContent = 'Частые вопросы по этому лоту';
+      faqWrap.appendChild(fTitle);
+
+      item.faqs.forEach(f => {
+        const fItem = document.createElement('div');
+        fItem.className = 'faq-item';
+        const qDiv = document.createElement('div');
+        qDiv.className = 'faq-q';
+        qDiv.textContent = 'Вопрос: ' + f.q;
+        const aDiv = document.createElement('div');
+        aDiv.className = 'faq-a';
+        aDiv.textContent = 'Ответ: ' + f.a;
+        fItem.appendChild(qDiv);
+        fItem.appendChild(aDiv);
+        faqWrap.appendChild(fItem);
+      });
+      rightCol.appendChild(faqWrap);
     }
 
     grid.appendChild(leftCol);
@@ -729,6 +822,141 @@
   function closeModal(id) {
     document.getElementById(id).classList.remove('open');
   }
+
+  let currentChatId = localStorage.getItem('komissionny_chat_id') || '';
+  let currentChatArt = '';
+  let currentChatTitle = '';
+  let chatPollTimer = null;
+
+  function generateChatId() {
+    return String(Math.floor(100000 + Math.random() * 900000));
+  }
+
+  function openChatModal(art = '', title = '') {
+    currentChatArt = art;
+    currentChatTitle = title;
+
+    if (!currentChatId) {
+      currentChatId = generateChatId();
+      localStorage.setItem('komissionny_chat_id', currentChatId);
+    }
+
+    document.getElementById('chatPinDisplay').textContent = '#' + currentChatId;
+    document.getElementById('chatLotSubtitle').textContent = art
+      ? `Лот №${art}: ${title}`
+      : 'Общий вопрос по работе магазина';
+
+    const savedName = localStorage.getItem('komissionny_user_name') || '';
+    const savedContact = localStorage.getItem('komissionny_user_contact') || '';
+    if (savedName && savedContact) {
+      document.getElementById('chatUserName').value = savedName;
+      document.getElementById('chatUserContact').value = savedContact;
+      document.getElementById('chatIntroFields').style.display = 'none';
+    } else {
+      document.getElementById('chatIntroFields').style.display = 'block';
+    }
+
+    document.getElementById('chatModal').classList.add('open');
+    fetchChatHistory();
+
+    if (chatPollTimer) clearInterval(chatPollTimer);
+    chatPollTimer = setInterval(fetchChatHistory, 10000);
+  }
+
+  function closeChatModal() {
+    document.getElementById('chatModal').classList.remove('open');
+    if (chatPollTimer) {
+      clearInterval(chatPollTimer);
+      chatPollTimer = null;
+    }
+  }
+
+  async function fetchChatHistory() {
+    if (!currentChatId) return;
+    try {
+      const res = await fetch(`${API_URL}?action=chat&chatId=${encodeURIComponent(currentChatId)}`);
+      const data = await res.json();
+      if (data.messages && data.messages.length > 0) {
+        renderClientChatMessages(data.messages);
+        document.getElementById('chatIntroFields').style.display = 'none';
+      }
+    } catch (e) {}
+  }
+
+  function renderClientChatMessages(messages) {
+    const box = document.getElementById('chatMessagesBox');
+    const wasAtBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 50;
+    box.innerHTML = '';
+
+    messages.forEach(m => {
+      const b = document.createElement('div');
+      b.className = 'c-bubble ' + (m.sender === 'client' ? 'c-client' : 'c-seller');
+      b.textContent = m.text;
+
+      const t = document.createElement('span');
+      t.className = 'c-time';
+      t.textContent = (m.sender === 'seller' ? 'КОМИССИОННЫЙ • ' : '') + m.date;
+      b.appendChild(t);
+      box.appendChild(b);
+    });
+
+    if (wasAtBottom) box.scrollTop = box.scrollHeight;
+  }
+
+  async function sendClientChatMessage() {
+    const textInput = document.getElementById('chatInputText');
+    const text = textInput.value.trim();
+    if (!text) return;
+
+    const name = document.getElementById('chatUserName').value.trim();
+    const contact = document.getElementById('chatUserContact').value.trim();
+    if (!name || !contact) {
+      document.getElementById('chatIntroFields').style.display = 'block';
+      alert('Пожалуйста, укажите ваше имя и контакт для ответа');
+      return;
+    }
+
+    localStorage.setItem('komissionny_user_name', name);
+    localStorage.setItem('komissionny_user_contact', contact);
+
+    const btn = document.getElementById('chatSendBtn');
+    btn.disabled = true;
+    textInput.value = '';
+
+    // Мгновенно показываем сообщение в окне клиента
+    const box = document.getElementById('chatMessagesBox');
+    if (box.querySelector('div[style*="text-align:center"]')) box.innerHTML = '';
+    const tempBubble = document.createElement('div');
+    tempBubble.className = 'c-bubble c-client';
+    tempBubble.textContent = text;
+    box.appendChild(tempBubble);
+    box.scrollTop = box.scrollHeight;
+
+    try {
+      await fetch(API_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'chat_message',
+          chatId: currentChatId,
+          art: currentChatArt,
+          title: currentChatTitle,
+          name: name,
+          contact: contact,
+          text: text
+        })
+      });
+      document.getElementById('chatIntroFields').style.display = 'none';
+      setTimeout(fetchChatHistory, 1500);
+    } catch (e) {
+      alert('Не удалось отправить сообщение. Проверьте интернет.');
+    } finally {
+      btn.disabled = false;
+      textInput.focus();
+    }
+  }
+
 </script>
 </body>
 </html>
