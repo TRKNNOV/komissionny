@@ -1183,9 +1183,6 @@
       img.src = rev.photo;
       img.loading = 'lazy';
       img.onclick = () => openFullPhoto([rev.photo], 0);
-        document.getElementById('zoomedPhotoImg').src = rev.photo;
-        document.getElementById('photoZoomModal').classList.add('open');
-      };
       card.appendChild(img);
     }
 
