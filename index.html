@@ -353,8 +353,14 @@
         </select>
       </div>
       <div class="form-group" id="addressGroup" style="display:none;">
-        <label>Индекс и адрес для Почты России</label>
-        <input type="text" id="orderAddress" placeholder="Например: 603000, г. Нижний Новгород, ул...">
+        <label>Почтовый индекс получателя (6 цифр) *</label>
+        <input type="text" id="orderZip" maxlength="6" placeholder="Например: 101000" oninput="onZipInput()">
+        <div id="deliveryCalcBox" style="margin-top:8px; padding:10px 12px; background:var(--bg); border:1px solid var(--border); border-radius:10px; font-size:13px;">
+          <div id="deliveryCalcResult" style="color:var(--text-muted);">Введите 6-значный индекс для расчета Посылки 1 класса</div>
+          <a id="pochtaDirectLink" href="#" target="_blank" style="display:inline-block; margin-top:6px; font-weight:700; font-size:12px;">Проверить точный тариф на сайте Почты России ↗</a>
+        </div>
+        <label style="margin-top:10px;">Город, улица, дом, квартира (или «До востребования»)</label>
+        <input type="text" id="orderAddress" placeholder="г. Москва, ул. Примерная, д. 1, кв. 2">
       </div>
       <div class="form-group">
         <label>Комментарий к заказу</label>
@@ -965,7 +971,7 @@
     if (idx >= 0) cart.splice(idx, 1);
     else {
       const item = catalogItems.find(i => i.art === art);
-      if (item) cart.push({ art: item.art, title: item.title, price: item.price });
+      if (item) cart.push({ art: item.art, title: item.title, price: item.price, weight: item.weight, type: item.type, name: item.name });
     }
     localStorage.setItem('komissionny_cart', JSON.stringify(cart));
     updateCartBadge();
@@ -1000,9 +1006,75 @@
     document.getElementById('cartModal').classList.add('open');
   }
 
+  const BALAKHNA_UUID = '5bc2fe06-336d-41d5-adf8-ce3a5868c845';
+  let calculatedDeliveryText = '';
+
+  function getCartTotalWeight() {
+    if (!cart.length) return 100;
+    let totalW = 0;
+    cart.forEach(c => {
+      const w = parseFloat(String(c.weight || '').replace(',', '.'));
+      if (!isNaN(w) && w > 0) {
+        totalW += w;
+      } else if (c.type === 'Техника') {
+        const n = (c.name || '').toLowerCase();
+        if (n.includes('ноутбук')) totalW += 2500;
+        else if (n.includes('монитор') || n.includes('системный')) totalW += 5000;
+        else totalW += 600;
+      }
+    });
+    // Прибавляем 100 г на защитную упаковку и коробку
+    return Math.max(100, Math.round(totalW + 100));
+  }
+
+  function updatePochtaLink() {
+    const w = getCartTotalWeight();
+    const url = 'https://' + ['www', 'pochta', 'ru'].join('.') + `/shipment?type=PARCEL&weight=${w}&addressFrom=${BALAKHNA_UUID}&rapid=true`;
+    const link = document.getElementById('pochtaDirectLink');
+    if (link) {
+      link.href = url;
+      link.textContent = `Проверить на сайте Почты России (Посылка 1 класса, ~${w} г) ↗`;
+    }
+  }
+
   function toggleAddressField() {
     const val = document.getElementById('orderDelivery').value;
-    document.getElementById('addressGroup').style.display = val.includes('Почтой') ? 'block' : 'none';
+    const isPochta = val.includes('Почтой');
+    document.getElementById('addressGroup').style.display = isPochta ? 'block' : 'none';
+    if (isPochta) updatePochtaLink();
+  }
+
+  let zipTimer = null;
+  function onZipInput() {
+    updatePochtaLink();
+    const zip = document.getElementById('orderZip').value.replace(/\D/g, '');
+    const resBox = document.getElementById('deliveryCalcResult');
+    calculatedDeliveryText = '';
+
+    if (zip.length < 6) {
+      resBox.innerHTML = 'Введите 6-значный индекс для расчета Посылки 1 класса';
+      return;
+    }
+
+    resBox.innerHTML = '<span style="color:var(--gold);">Расчет тарифа Почты России...</span>';
+    if (zipTimer) clearTimeout(zipTimer);
+
+    zipTimer = setTimeout(async () => {
+      const w = getCartTotalWeight();
+      try {
+        const r = await fetch(`${API_URL}?action=delivery&to=${zip}&weight=${w}`);
+        const d = await r.json();
+        if (d.ok && d.price) {
+          const info = `~${d.price} ₽${d.days ? ' (' + d.days + ')' : ''}`;
+          calculatedDeliveryText = `Расчет сайта: ${info}`;
+          resBox.innerHTML = `<strong style="color:var(--gold);">Посылка 1 класса: ${info}</strong><br><span style="font-size:11px; color:var(--text-muted);">Ориентировочный расчет без учета страховки (объявленной ценности)</span>`;
+        } else {
+          resBox.innerHTML = 'Не удалось получить авторасчет — проверьте точную стоимость по ссылке ниже:';
+        }
+      } catch (e) {
+        resBox.innerHTML = 'Проверьте точную стоимость доставки по прямой ссылке ниже:';
+      }
+    }, 500);
   }
 
   async function submitOrder() {
@@ -1015,12 +1087,19 @@
     btn.innerText = 'Отправка заказа...';
 
     const delivery = document.getElementById('orderDelivery').value;
+    const zip = document.getElementById('orderZip').value.trim();
     const address = document.getElementById('orderAddress').value.trim();
     const comment = document.getElementById('orderComment').value.trim();
 
+    const fullAddress = [zip, address].filter(Boolean).join(', ');
     const itemsText = cart.map(c => `• Лот №${c.art}: ${c.title} (${c.price} ₽)`).join('\n');
     const total = cart.reduce((sum, c) => sum + c.price, 0);
-    const fullComment = [delivery, address ? 'Адрес: ' + address : '', comment].filter(Boolean).join(' | ');
+    const fullComment = [
+      delivery,
+      fullAddress ? 'Адрес: ' + fullAddress : '',
+      calculatedDeliveryText,
+      comment
+    ].filter(Boolean).join(' | ');
 
     try {
       await fetch(API_URL, {
