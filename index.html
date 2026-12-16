@@ -259,6 +259,62 @@
     .chk-row { display: flex; align-items: flex-start; gap: 9px; margin-top: 10px; font-size: 13px; cursor: pointer; user-select: none; line-height: 1.35; }
     .chk-row input[type="checkbox"] { width: 18px; height: 18px; margin-top: 1px; accent-color: var(--gold); flex-shrink: 0; cursor: pointer; }
 
+    /* Интерактивная плашка адреса и раскрывающаяся карта */
+    .store-card-wrap { margin-bottom: 16px; }
+    .info-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: var(--gold-soft);
+      border: 1px solid rgba(212,175,55,0.35);
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+      user-select: none;
+    }
+    .info-bar:hover {
+      border-color: var(--gold);
+      background: rgba(212,175,55,0.2);
+    }
+    .info-bar.expanded {
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
+      border-bottom-color: transparent;
+    }
+    .info-bar-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .info-bar-right { display: flex; align-items: center; gap: 8px; color: var(--gold); font-weight: 700; font-size: 12px; white-space: nowrap; }
+    .info-arrow { transition: transform 0.25s; display: inline-block; }
+    .info-bar.expanded .info-arrow { transform: rotate(180deg); }
+
+    .store-drawer {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--gold);
+      border-top: none;
+      border-bottom-left-radius: 12px;
+      border-bottom-right-radius: 12px;
+      padding: 16px;
+      animation: drawerFade 0.2s ease-out;
+    }
+    .store-drawer.open { display: block; }
+    @keyframes drawerFade { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .drawer-grid { display: grid; grid-template-columns: 1fr 1.35fr; gap: 16px; align-items: stretch; }
+    @media (max-width: 768px) {
+      .drawer-grid { grid-template-columns: 1fr; }
+      .info-bar { font-size: 12px; padding: 9px 12px; }
+    }
+    .drawer-info { display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+    .drawer-row { display: flex; flex-direction: column; gap: 2px; }
+    .drawer-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .drawer-val { font-weight: 600; color: var(--text); }
+    .facade-img { width: 100%; max-height: 170px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); cursor: zoom-in; margin-top: 4px; transition: border-color 0.2s; }
+    .facade-img:hover { border-color: var(--gold); }
+    .map-container { width: 100%; min-height: 240px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: var(--bg); position: relative; }
+
   </style>
 </head>
 <body>
@@ -279,9 +335,42 @@
 </header>
 
 <main>
-  <div class="info-bar">
-    <span id="siteCity">📍 г. Балахна — самовывоз по договоренности и надежная доставка Почтой России</span>
-    <span id="sitePhone"></span>
+  <div class="store-card-wrap">
+    <div class="info-bar" id="storeInfoBar" onclick="toggleStoreDrawer()">
+      <div class="info-bar-left">
+        <span id="siteCity">📍 г. Балахна (Нижегородская обл.)</span>
+      </div>
+      <div class="info-bar-right">
+        <span>Адрес, график и карта</span>
+        <span class="info-arrow">▾</span>
+      </div>
+    </div>
+
+    <div class="store-drawer" id="storeDrawer">
+      <div class="drawer-grid">
+        <div class="drawer-info">
+          <div class="drawer-row" id="drawerAddrRow" style="display:none;">
+            <span class="drawer-label">Адрес магазина</span>
+            <span class="drawer-val" id="drawerAddrVal"></span>
+          </div>
+          <div class="drawer-row" id="drawerHoursRow" style="display:none;">
+            <span class="drawer-label">График работы</span>
+            <span class="drawer-val" id="drawerHoursVal"></span>
+          </div>
+          <div class="drawer-row" id="drawerPhoneRow" style="display:none;">
+            <span class="drawer-label">Телефон для связи</span>
+            <span class="drawer-val" id="drawerPhoneVal"></span>
+          </div>
+          <div class="drawer-row" id="drawerFacadeRow" style="display:none;">
+            <span class="drawer-label">Салон (нажмите для увеличения)</span>
+            <img id="drawerFacadeImg" class="facade-img" src="" alt="Вход в магазин">
+          </div>
+        </div>
+        <div class="map-container" id="yandexMapContainer">
+          <div style="padding:40px 16px; text-align:center; color:var(--text-muted); font-size:13px;">Загрузка карты...</div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div class="search-bar-row">
@@ -589,17 +678,40 @@
       document.title = siteSettings['Название_магазина'] + ' — ' + (siteSettings['Подзаголовок'] || '');
     }
     if (siteSettings['Подзаголовок']) document.getElementById('siteSub').innerText = siteSettings['Подзаголовок'];
-    if (siteSettings['Город']) {
-      document.getElementById('siteCity').innerText = '📍 ' + siteSettings['Город'] + ' — самовывоз и доставка Почтой России';
-      document.getElementById('footerCity').innerText = siteSettings['Город'];
+
+    const cityText = siteSettings['Город'] || 'г. Балахна (Нижегородская обл.)';
+    const exactAddr = (siteSettings['Точный_адрес'] || '').trim();
+    document.getElementById('siteCity').textContent = '📍 ' + (exactAddr || cityText);
+    document.getElementById('footerCity').textContent = cityText;
+
+    if (exactAddr) {
+      document.getElementById('drawerAddrRow').style.display = 'flex';
+      document.getElementById('drawerAddrVal').textContent = exactAddr;
     }
-    if (siteSettings['Телефон_для_связи']) {
-      const phoneWrap = document.getElementById('sitePhone');
-      phoneWrap.innerHTML = '';
-      const link = document.createElement('a');
-      link.href = 'tel:' + siteSettings['Телефон_для_связи'];
-      link.textContent = '📞 ' + siteSettings['Телефон_для_связи'];
-      phoneWrap.appendChild(link);
+
+    const hours = (siteSettings['График_работы'] || '').trim();
+    if (hours) {
+      document.getElementById('drawerHoursRow').style.display = 'flex';
+      document.getElementById('drawerHoursVal').textContent = hours;
+    }
+
+    const phone = (siteSettings['Телефон_для_связи'] || '').trim();
+    if (phone) {
+      document.getElementById('drawerPhoneRow').style.display = 'flex';
+      const pWrap = document.getElementById('drawerPhoneVal');
+      pWrap.innerHTML = '';
+      const a = document.createElement('a');
+      a.href = 'tel:' + phone.replace(/[^\d+]/g, '');
+      a.textContent = '📞 ' + phone;
+      pWrap.appendChild(a);
+    }
+
+    const facadeUrl = (siteSettings['Фото_фасада'] || '').trim();
+    if (facadeUrl) {
+      document.getElementById('drawerFacadeRow').style.display = 'flex';
+      const fImg = document.getElementById('drawerFacadeImg');
+      fImg.src = facadeUrl;
+      fImg.onclick = () => openFullPhoto([facadeUrl], 0);
     }
 
     const socials = [
@@ -620,6 +732,32 @@
       }
     });
   }
+  let isMapLoaded = false;
+
+  function toggleStoreDrawer() {
+    const bar = document.getElementById('storeInfoBar');
+    const drawer = document.getElementById('storeDrawer');
+    const isOpen = drawer.classList.toggle('open');
+    bar.classList.toggle('expanded', isOpen);
+
+    if (isOpen && !isMapLoaded) {
+      const mapSrc = (siteSettings['Код_карты'] || '').trim();
+      const mapBox = document.getElementById('yandexMapContainer');
+      if (mapSrc) {
+        mapBox.innerHTML = '';
+        const sc = document.createElement('script');
+        sc.type = 'text/javascript';
+        sc.charset = 'utf-8';
+        sc.async = true;
+        sc.src = mapSrc + (mapSrc.includes('?') ? '&' : '?') + 'width=100%25&height=260&lang=ru_RU&scroll=true';
+        mapBox.appendChild(sc);
+        isMapLoaded = true;
+      } else {
+        mapBox.innerHTML = '<div style="padding:40px 16px; text-align:center; color:var(--text-muted); font-size:13px;">Добавьте ссылку в параметр «Код_карты» на листе Настройки</div>';
+      }
+    }
+  }
+
   function populateFilters() {
     const types = [...new Set(catalogItems.map(i => i.type).filter(Boolean))];
     const typeSel = document.getElementById('filterType');
