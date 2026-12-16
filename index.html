@@ -374,9 +374,13 @@
       </div>
 
       <div class="form-group" id="addressGroup" style="display:none;">
+        <div style="font-size:12px; color:var(--gold); font-weight:600; margin-bottom:10px;">
+          Отправка Посылкой 1 класса с предоставлением трек-номера
+        </div>
+
         <label class="chk-row" style="margin-top:0; margin-bottom:10px;">
           <input type="checkbox" id="orderPosteRestante" onchange="onPosteRestanteToggle()">
-          <span>Отправка <strong>«До востребования»</strong> (достаточно указать индекс или город отделения)</span>
+          <span>Отправка <strong>«До востребования»</strong> (по индексу отделения)</span>
         </label>
 
         <label id="addressFieldLabel">Адрес доставки (город, улица, дом, корпус, квартира) *</label>
@@ -391,18 +395,22 @@
             <input type="text" id="orderZip" maxlength="6" placeholder="191025" oninput="onZipManualInput()">
           </div>
           <div style="flex:1; font-size:12px; color:var(--text-muted); padding-top:18px;">
-            Определяется автоматически при выборе адреса из подсказки
+            Подставится сам при выборе адреса
           </div>
         </div>
 
         <label class="chk-row" style="margin-top:12px;">
           <input type="checkbox" id="orderInsuranceCheck" checked onchange="recalculateDeliveryUI()">
-          <span>Добавить <strong>страховку (4% от стоимости)</strong> и <strong>опись вложения (+120 ₽)</strong> — <span style="color:var(--gold);">рекомендует магазин</span></span>
+          <span><strong>Объявленная ценность / страховка (3,66%)</strong> — <span style="color:var(--gold);">рекомендует магазин</span></span>
+        </label>
+
+        <label class="chk-row" style="margin-top:8px;">
+          <input type="checkbox" id="orderInventoryCheck" onchange="recalculateDeliveryUI()">
+          <span>Добавить <strong>опись вложения (+135 ₽)</strong></span>
         </label>
 
         <div id="deliveryCalcBox" style="margin-top:10px; padding:10px 12px; background:var(--bg); border:1px solid var(--border); border-radius:10px; font-size:13px;">
-          <div id="deliveryCalcResult" style="color:var(--text-muted);">Укажите адрес или 6-значный индекс для расчета доставки</div>
-          <a id="pochtaDirectLink" href="#" target="_blank" style="display:inline-block; margin-top:6px; font-weight:700; font-size:12px;">Проверить тариф на сайте Почты России ↗</a>
+          <div id="deliveryCalcResult" style="color:var(--text-muted);">Укажите адрес или 6-значный индекс</div>
         </div>
       </div>
 
