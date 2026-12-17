@@ -4,56 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>КОМИССИОННЫЙ — Предметы искусства и антиквариата</title>
-  <link id="siteFavicon" rel="icon" type="image/png" href="">
-  <link id="siteAppleIcon" rel="apple-touch-icon" href="">
-  <script>
-    (function() {
-      const c = document.createElement('canvas');
-      c.width = 180;
-      c.height = 180;
-      const ctx = c.getContext('2d');
-
-      function drawOctagon(pad) {
-        const s = 180;
-        const cut = (s - pad * 2) * 0.28;
-        ctx.beginPath();
-        ctx.moveTo(pad + cut, pad);
-        ctx.lineTo(s - pad - cut, pad);
-        ctx.lineTo(s - pad, pad + cut);
-        ctx.lineTo(s - pad, s - pad - cut);
-        ctx.lineTo(s - pad - cut, s - pad);
-        ctx.lineTo(pad + cut, s - pad);
-        ctx.lineTo(pad, s - pad - cut);
-        ctx.lineTo(pad, pad + cut);
-        ctx.closePath();
-      }
-
-      // Темно-графитовый щиток и внешняя золотая рамка
-      drawOctagon(10);
-      ctx.fillStyle = '#121316';
-      ctx.fill();
-      ctx.lineWidth = 10;
-      ctx.strokeStyle = '#d4af37';
-      ctx.stroke();
-
-      // Внутренний тонкий золотой кант
-      drawOctagon(24);
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = 'rgba(212, 175, 55, 0.6)';
-      ctx.stroke();
-
-      // Литера «К» с засечками
-      ctx.fillStyle = '#d4af37';
-      ctx.font = 'bold 96px Georgia, serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('К', 90, 96);
-
-      const pngUrl = c.toDataURL('image/png');
-      document.getElementById('siteFavicon').href = pngUrl;
-      document.getElementById('siteAppleIcon').href = pngUrl;
-    })();
-  </script>
+  <link rel="icon" type="image/png" sizes="192x192" href="icon.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="icon.png">
   <style>
     :root {
       --bg: #121316;
