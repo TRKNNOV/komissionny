@@ -341,7 +341,7 @@
         <span id="siteCity">📍 г. Балахна (Нижегородская обл.)</span>
       </div>
       <div class="info-bar-right">
-        <span>Адрес, график и карта</span>
+        <span>Адрес магазина, график работы, контакты и карта</span>
         <span class="info-arrow">▾</span>
       </div>
     </div>
@@ -741,16 +741,19 @@
     bar.classList.toggle('expanded', isOpen);
 
     if (isOpen && !isMapLoaded) {
-      const mapSrc = (siteSettings['Код_карты'] || '').trim();
+      let mapSrc = (siteSettings['Код_карты'] || '').trim().replace(/&amp;/g, '&');
       const mapBox = document.getElementById('yandexMapContainer');
       if (mapSrc) {
+        // Превращаем ссылку скрипта в прямую ссылку виджета для iframe
+        const widgetUrl = mapSrc
+          .replace('/services/constructor/1.0/js/', '/map-widget/v1/')
+          .replace(/&$/, '');
         mapBox.innerHTML = '';
-        const sc = document.createElement('script');
-        sc.type = 'text/javascript';
-        sc.charset = 'utf-8';
-        sc.async = true;
-        sc.src = mapSrc + (mapSrc.includes('?') ? '&' : '?') + 'width=100%25&height=260&lang=ru_RU&scroll=true';
-        mapBox.appendChild(sc);
+        const ifr = document.createElement('iframe');
+        ifr.src = widgetUrl + (widgetUrl.includes('?') ? '&' : '?') + 'lang=ru_RU&scroll=true';
+        ifr.style.cssText = 'width:100%; height:260px; border:none; display:block;';
+        ifr.loading = 'lazy';
+        mapBox.appendChild(ifr);
         isMapLoaded = true;
       } else {
         mapBox.innerHTML = '<div style="padding:40px 16px; text-align:center; color:var(--text-muted); font-size:13px;">Добавьте ссылку в параметр «Код_карты» на листе Настройки</div>';
