@@ -190,8 +190,35 @@
     footer { background: var(--surface); border-top: 1px solid var(--border); padding: 28px 16px; margin-top: 40px; }
     .footer-inner { max-width: 1240px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; font-size: 14px; color: var(--text-muted); }
     .social-links { display: flex; gap: 10px; flex-wrap: wrap; }
-    .social-pill { padding: 8px 14px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-weight: 600; font-size: 13px; }
-    .social-pill:hover { border-color: var(--gold); color: var(--gold); }
+    .social-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--gold);
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background-color 0.2s, color 0.2s, border-color 0.2s, transform 0.2s;
+    }
+    .social-pill svg {
+      width: 16px;
+      height: 16px;
+      fill: currentColor;
+      flex-shrink: 0;
+    }
+    .social-pill:hover {
+      background: var(--gold);
+      border-color: var(--gold);
+      color: #121316;
+      transform: translateY(-1px);
+    }
+    [data-theme="light"] .social-pill:hover {
+      color: #ffffff;
+    }
     .loader { text-align: center; padding: 60px 0; color: var(--gold); font-size: 18px; font-weight: 600; }
 
     /* Блок публичных вопросов и ответов в карточке */
@@ -718,10 +745,26 @@
     }
 
     const socials = [
-      { key: 'Ссылка_ВКонтакте', label: 'ВКонтакте' },
-      { key: 'Ссылка_Telegram', label: 'Telegram' },
-      { key: 'Ссылка_Max', label: 'Мессенджер Max' },
-      { key: 'Ссылка_Авито', label: 'Профиль на Авито' }
+      {
+        key: 'Ссылка_ВКонтакте',
+        label: 'ВКонтакте',
+        svg: '<svg viewBox="0 0 24 24"><path d="M13.16 18.94c-5.48 0-8.6-3.75-8.73-10h2.74c.09 4.58 2.11 6.52 3.71 6.92V8.94h2.58v3.95c1.58-.17 3.24-1.97 3.8-3.95h2.58c-.43 2.44-2.23 4.24-3.51 4.98 1.28.6 3.33 2.17 4.11 5.02h-2.84c-.61-1.9-2.13-3.37-4.14-3.57v3.57h-.3z"/></svg>'
+      },
+      {
+        key: 'Ссылка_Telegram',
+        label: 'Telegram',
+        svg: '<svg viewBox="0 0 24 24"><path d="M20.66 3.72L2.93 10.55c-1.21.49-1.2 1.16-.22 1.46l4.55 1.42 10.53-6.64c.5-.3.95-.14.58.19l-8.53 7.7-.31 4.69c.46 0 .66-.21.92-.46l2.21-2.15 4.6 3.4c.85.47 1.46.23 1.67-.78l3.02-14.23c.31-1.24-.47-1.8-1.29-1.43z"/></svg>'
+      },
+      {
+        key: 'Ссылка_Max',
+        label: 'Мессенджер Max',
+        svg: '<svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.03 2 11c0 2.76 1.39 5.23 3.58 6.89-.15 1.32-.66 2.76-1.45 3.82-.19.25-.02.61.29.56 1.83-.29 3.69-1.08 4.94-1.87.85.2 1.74.31 2.64.31 5.52 0 10-4.03 10-9s-4.48-9-10-9zm0 14.5c-3.04 0-5.5-2.46-5.5-5.5S8.96 5.5 12 5.5s5.5 2.46 5.5 5.5-2.46 5.5-5.5 5.5z"/></svg>'
+      },
+      {
+        key: 'Ссылка_Авито',
+        label: 'Профиль на Авито',
+        svg: '<svg viewBox="0 0 24 24"><circle cx="8.5" cy="8.5" r="4.5"/><circle cx="17" cy="7" r="2.5"/><circle cx="7" cy="17" r="2.5"/><circle cx="15.5" cy="15.5" r="5"/></svg>'
+      }
     ];
     const socWrap = document.getElementById('socialLinks');
     socWrap.innerHTML = '';
@@ -731,7 +774,7 @@
         a.className = 'social-pill';
         a.href = siteSettings[s.key];
         a.target = '_blank';
-        a.innerText = s.label;
+        a.innerHTML = s.svg + '<span>' + s.label + '</span>';
         socWrap.appendChild(a);
       }
     });
