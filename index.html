@@ -309,13 +309,13 @@
     .drawer-val { font-weight: 600; color: var(--text); }
     .facade-img { width: 100%; height: 145px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); cursor: zoom-in; margin-top: 4px; transition: border-color 0.2s; }
     .facade-img:hover { border-color: var(--gold); }
-    .map-container { width: 100%; height: 295px; min-height: 295px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: var(--bg); position: relative; }
-    .map-container iframe { width: 100% !important; height: 100% !important; border: none; display: block; }
+    .map-container { width: 100%; height: 100%; min-height: 320px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: var(--bg); position: relative; }
+    .map-container iframe { position: absolute; top: 0; left: 0; width: 100% !important; height: 100% !important; border: none; display: block; }
 
     @media (max-width: 768px) {
       .drawer-grid { grid-template-columns: 1fr; }
       .info-bar { font-size: 12px; padding: 9px 12px; }
-      .map-container, .map-container iframe { height: 290px !important; min-height: 290px !important; }
+      .map-container { height: 290px !important; min-height: 290px !important; }
     }
 
   </style>
@@ -748,10 +748,11 @@
       const mapBox = document.getElementById('yandexMapContainer');
       if (mapSrc) {
         mapBox.innerHTML = '';
-        const cleanSrc = mapSrc + (mapSrc.includes('?') ? '&' : '?') + 'width=100%25&height=100%25&lang=ru_RU&scroll=true';
+        const boxW = Math.max(300, Math.round(mapBox.clientWidth || 680));
+        const boxH = Math.max(290, Math.round(mapBox.clientHeight || 340));
+        const cleanSrc = mapSrc + (mapSrc.includes('?') ? '&' : '?') + `width=${boxW}&height=${boxH}&lang=ru_RU&scroll=true`;
         const ifr = document.createElement('iframe');
-        ifr.style.cssText = 'width:100%; height:100%; border:none; display:block;';
-        ifr.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body,ymaps{margin:0;padding:0;width:100%!important;height:100%!important;overflow:hidden;}</style></head><body><script type="text/javascript" charset="utf-8" async src="' + cleanSrc + '"><\/script></body></html>';
+        ifr.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;}</style></head><body><script type="text/javascript" charset="utf-8" async src="' + cleanSrc + '"><\/script></body></html>';
         mapBox.appendChild(ifr);
         isMapLoaded = true;
       } else {
