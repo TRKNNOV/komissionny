@@ -2058,8 +2058,16 @@
       const res = await fetch(`${API_URL}?action=chat&chatId=${encodeURIComponent(currentChatId)}`);
       const data = await res.json();
       if (data.messages && data.messages.length > 0) {
-        renderClientChatMessages(data.messages);
         document.getElementById('chatIntroFields').style.display = 'none';
+        const visibleMsgs = data.messages.filter(m =>
+          !(m.text && (m.text.startsWith('🎫 ТАЛОН БРОНИРОВАНИЯ') || m.text.startsWith('📦 ЗАКАЗ ')))
+        );
+        if (visibleMsgs.length > 0) {
+          renderClientChatMessages(visibleMsgs);
+        } else {
+          document.getElementById('chatMessagesBox').innerHTML =
+            '<div style="text-align:center; color:var(--text-muted); font-size:13px; margin:auto;">Здесь можно уточнить детали по вашему заказу или задать вопрос продавцу.</div>';
+        }
       }
     } catch (e) {}
   }
