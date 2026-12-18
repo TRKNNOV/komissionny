@@ -580,6 +580,8 @@
         <input type="text" id="chatUserContact" placeholder="Чтобы мы могли уведомить вас об ответе">
       </div>
     </div>
+    <div id="orderTabsBar" style="display:none; gap:6px; flex-wrap:wrap; margin-bottom:10px;"></div>
+    <div id="pinnedOrderCard" style="display:none;"></div>
 
     <div class="chat-window-box" id="chatMessagesBox">
       <div style="text-align:center; color:var(--text-muted); font-size:13px; margin:auto;">
@@ -1709,85 +1711,159 @@
     resBox.innerHTML = `<strong style="color:var(--gold);">Посылка 1 класса: ~${finalPrice.toLocaleString('ru-RU')} ₽ (${days})</strong><br><span style="font-size:11px; color:var(--text-muted);">${detailsStr}</span>`;
   }
 
-  function openOrderChatWindow(orderChatId, topicTitle, systemMsg) {
-    // Сохраняем активный заказ в память браузера клиента, чтобы он не потерял талон
-    localStorage.setItem('komissionny_active_order', JSON.stringify({
-      chatId: orderChatId,
-      title: topicTitle,
-      msg: systemMsg
-    }));
-
-    if (typeof openChatModal === 'function') {
-      openChatModal('', topicTitle);
-    }
-
-    const box = document.getElementById('chatMessages');
-    if (box) {
-      const ticketMatch = topicTitle.match(/№\d+/);
-      const ticketNum = ticketMatch ? ticketMatch[0] : '';
-
-      const card = document.createElement('div');
-      card.style.cssText = 'background:var(--gold-soft); border:1.5px solid var(--gold); border-radius:12px; padding:12px; margin-bottom:12px; font-size:13px; white-space:pre-line; line-height:1.45;';
-      card.textContent = systemMsg;
-
-      const actions = document.createElement('div');
-      actions.style.cssText = 'display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;';
-
-      const copyBtn = document.createElement('button');
-      copyBtn.type = 'button';
-      copyBtn.style.cssText = 'padding:7px 12px; border-radius:8px; border:1px solid var(--gold); background:var(--surface); color:var(--gold); font-weight:700; font-size:12px; cursor:pointer;';
-      copyBtn.textContent = '📋 Скопировать талон';
-      copyBtn.onclick = () => {
-        navigator.clipboard.writeText(systemMsg);
-        copyBtn.textContent = 'Скопировано ✓';
-        setTimeout(() => copyBtn.textContent = '📋 Скопировать талон', 1500);
-      };
-      actions.appendChild(copyBtn);
-
-      if (ticketNum) {
-        const cancelBtn = document.createElement('button');
-        cancelBtn.type = 'button';
-        cancelBtn.style.cssText = 'padding:7px 12px; border-radius:8px; border:1px solid #ef4444; background:transparent; color:#ef4444; font-weight:700; font-size:12px; cursor:pointer;';
-        cancelBtn.textContent = 'Отменить бронь';
-        cancelBtn.onclick = async () => {
-          if (!confirm(`Вы уверены, что хотите отменить бронь по заказу ${ticketNum}? Лоты вернутся в свободную продажу.`)) return;
-          cancelBtn.disabled = true;
-          cancelBtn.textContent = 'Отменяем...';
-          try {
-            await fetch(API_URL, {
-              method: 'POST',
-              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-              body: JSON.stringify({
-                action: 'cancel_order',
-                ticketNumber: ticketNum,
-                orderChatId: orderChatId,
-                clientId: getClientBrowserId()
-              })
-            });
-            localStorage.removeItem('komissionny_active_order');
-            catalogItems.forEach(it => {
-              if (it.ticketNum === ticketNum) {
-                it.status = 'В наличии';
-                it.holdUntil = 0;
-                it.ticketNum = '';
-              }
-            });
-            applyFilters();
-            card.style.borderColor = '#ef4444';
-            card.textContent = `❌ Бронь по заказу ${ticketNum} отменена.`;
-          } catch (e) {
-            alert('Не удалось отменить бронь. Попробуйте еще раз.');
-            cancelBtn.disabled = false;
-            cancelBtn.textContent = 'Отменить бронь';
-          }
-        };
-        actions.appendChild(cancelBtn);
-      }
-
-      card.appendChild(actions);
-      box.prepend(card);
-    }
+  function getSavedOrders() {
+    try {
+      return JSON.parse(localStorage.getItem('komissionny_orders_list') || '[]');
+    } catch (e) { return []; }
   }
+
+  function saveOrderToStorage(orderObj) {
+    const list = getSavedOrders().filter(o => o.chatId !== orderObj.chatId);
+    list.unshift(orderObj);
+    localStorage.setItem('komissionny_orders_list', JSON.stringify(list));
+  }
+
+  function removeOrderFromStorage(chatId) {
+    const list = getSavedOrders().filter(o => o.chatId !== chatId);
+    localStorage.setItem('komissionny_orders_list', JSON.stringify(list));
+  }
+
+  function renderPinnedOrderCard(orderObj) {
+    const tabsBar = document.getElementById('orderTabsBar');
+    const pinBox = document.getElementById('pinnedOrderCard');
+    const allOrders = getSavedOrders();
+
+    if (allOrders.length === 0) {
+      if (tabsBar) tabsBar.style.display = 'none';
+      if (pinBox) pinBox.style.display = 'none';
+      return;
+    }
+
+    const current = orderObj || allOrders.find(o => o.chatId === currentChatId) || allOrders[0];
+
+    // Переключатель между несколькими талонами + общий чат
+    if (tabsBar) {
+      tabsBar.style.display = 'flex';
+      tabsBar.innerHTML = '';
+
+      allOrders.forEach(ord => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        const isAct = (ord.chatId === current.chatId && pinBox && pinBox.style.display !== 'none');
+        b.style.cssText = `padding:6px 10px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer; border:1px solid var(--gold); background:${isAct ? 'var(--gold)' : 'transparent'}; color:${isAct ? '#121316' : 'var(--gold)'};`;
+        b.textContent = '🎫 ' + ord.title;
+        b.onclick = () => {
+          currentChatId = ord.chatId;
+          localStorage.setItem('komissionny_chat_id', ord.chatId);
+          document.getElementById('chatPinDisplay').textContent = '#' + ord.chatId;
+          document.getElementById('chatLotSubtitle').textContent = ord.title;
+          if (pinBox) pinBox.style.display = 'block';
+          renderPinnedOrderCard(ord);
+          fetchChatHistory();
+        };
+        tabsBar.appendChild(b);
+      });
+
+      const genBtn = document.createElement('button');
+      genBtn.type = 'button';
+      genBtn.style.cssText = 'padding:6px 10px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer; border:1px solid var(--border); background:transparent; color:var(--text-muted);';
+      genBtn.textContent = '💬 Новый диалог';
+      genBtn.onclick = () => {
+        currentChatId = generateChatId();
+        localStorage.setItem('komissionny_chat_id', currentChatId);
+        document.getElementById('chatPinDisplay').textContent = '#' + currentChatId;
+        document.getElementById('chatLotSubtitle').textContent = 'Общий вопрос по работе магазина';
+        if (pinBox) pinBox.style.display = 'none';
+        fetchChatHistory();
+      };
+      tabsBar.appendChild(genBtn);
+    }
+
+    if (!pinBox) return;
+    pinBox.style.display = 'block';
+    pinBox.innerHTML = '';
+
+    const ticketMatch = current.title.match(/№\d+/);
+    const ticketNum = ticketMatch ? ticketMatch[0] : '';
+
+    const card = document.createElement('div');
+    card.style.cssText = 'background:var(--gold-soft); border:1.5px solid var(--gold); border-radius:12px; padding:12px; margin-bottom:12px; font-size:13px; white-space:pre-line; line-height:1.45;';
+    card.textContent = current.msg;
+
+    const actions = document.createElement('div');
+    actions.style.cssText = 'display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;';
+
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.style.cssText = 'padding:7px 12px; border-radius:8px; border:1px solid var(--gold); background:var(--surface); color:var(--gold); font-weight:700; font-size:12px; cursor:pointer;';
+    copyBtn.textContent = '📋 Скопировать талон';
+    copyBtn.onclick = () => {
+      navigator.clipboard.writeText(current.msg);
+      copyBtn.textContent = 'Скопировано ✓';
+      setTimeout(() => copyBtn.textContent = '📋 Скопировать талон', 1500);
+    };
+    actions.appendChild(copyBtn);
+
+    if (ticketNum) {
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.style.cssText = 'padding:7px 12px; border-radius:8px; border:1px solid #ef4444; background:transparent; color:#ef4444; font-weight:700; font-size:12px; cursor:pointer;';
+      cancelBtn.textContent = 'Отменить бронь';
+      cancelBtn.onclick = async () => {
+        if (!confirm(`Вы уверены, что хотите отменить бронь по заказу ${ticketNum}? Лоты вернутся в свободную продажу.`)) return;
+        cancelBtn.disabled = true;
+        cancelBtn.textContent = 'Отменяем...';
+        try {
+          await fetch(API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'cancel_order',
+              ticketNumber: ticketNum,
+              orderChatId: current.chatId,
+              clientId: getClientBrowserId()
+            })
+          });
+          removeOrderFromStorage(current.chatId);
+          catalogItems.forEach(it => {
+            if (it.ticketNum === ticketNum) {
+              it.status = 'В наличии';
+              it.holdUntil = 0;
+              it.ticketNum = '';
+            }
+          });
+          applyFilters();
+          renderPinnedOrderCard(null);
+        } catch (e) {
+          alert('Не удалось отменить бронь. Попробуйте еще раз.');
+          cancelBtn.disabled = false;
+          cancelBtn.textContent = 'Отменить бронь';
+        }
+      };
+      actions.appendChild(cancelBtn);
+    }
+
+    card.appendChild(actions);
+    pinBox.appendChild(card);
+  }
+
+  function openOrderChatWindow(orderChatId, topicTitle, systemMsg) {
+    // Сохраняем имя и телефон из формы заказа, чтобы не спрашивать повторно в чате
+    const ordName = document.getElementById('orderName')?.value.trim();
+    const ordPhone = document.getElementById('orderPhone')?.value.trim();
+    if (ordName) localStorage.setItem('komissionny_user_name', ordName);
+    if (ordPhone) localStorage.setItem('komissionny_user_contact', ordPhone);
+
+    // Переключаем активный диалог на этот заказ
+    currentChatId = orderChatId;
+    localStorage.setItem('komissionny_chat_id', orderChatId);
+
+    const orderObj = { chatId: orderChatId, title: topicTitle, msg: systemMsg };
+    saveOrderToStorage(orderObj);
+
+    openChatModal('', topicTitle);
+    renderPinnedOrderCard(orderObj);
+  } 
 
   async function submitOrder() {
     const name = document.getElementById('orderName').value.trim();
@@ -1948,7 +2024,7 @@
     document.getElementById('chatPinDisplay').textContent = '#' + currentChatId;
     document.getElementById('chatLotSubtitle').textContent = art
       ? `Лот №${art}: ${title}`
-      : 'Общий вопрос по работе магазина';
+      : (title || 'Общий вопрос по работе магазина');
 
     const savedName = localStorage.getItem('komissionny_user_name') || '';
     const savedContact = localStorage.getItem('komissionny_user_contact') || '';
@@ -1961,11 +2037,12 @@
     }
 
     document.getElementById('chatModal').classList.add('open');
+    renderPinnedOrderCard(null);
     fetchChatHistory();
 
     if (chatPollTimer) clearInterval(chatPollTimer);
     chatPollTimer = setInterval(fetchChatHistory, 10000);
-  }
+  } 
 
   function closeChatModal() {
     document.getElementById('chatModal').classList.remove('open');
