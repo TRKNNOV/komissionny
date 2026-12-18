@@ -493,11 +493,6 @@
       </div>
 
       <div class="form-group">
-        <label>Доп. контакт для связи (Max, ВК, Telegram — по желанию)</label>
-        <input type="text" id="orderExtraContact" placeholder="Ссылка или ник, если удобнее общаться там">
-      </div>
-
-      <div class="form-group">
         <label>Способ получения</label>
         <select id="orderDelivery" onchange="toggleAddressField()">
           <option value="Самовывоз (г. Балахна)">Самовывоз (г. Балахна)</option>
@@ -1043,9 +1038,9 @@
     const item = catalogItems.find(i => i.art === art);
     if (!item) return;
 
+    currentDetailArt = art;
     const videoId = extractDriveVideoId(item.video);
     const firstPhoto = item.photos[0] || '';
-    const inCart = cart.some(c => c.art === item.art);
 
     const wrap = document.getElementById('detailContent');
     wrap.innerHTML = '';
@@ -1094,10 +1089,18 @@
     }
     leftCol.appendChild(thumbsRow);
 
+    // Понятная подпись статуса сверху
+    let statusLabel = item.status;
+    if (item.status === 'Бронь 24 ч.' && item.holdUntil) {
+      statusLabel = `Бронь ${formatExpireDate(item.holdUntil)}`;
+    } else if (item.status === 'Резерв 15 мин') {
+      statusLabel = 'Временный резерв';
+    }
+
     // Правая колонка: описание
     const rightCol = document.createElement('div');
     rightCol.innerHTML = `
-      <div style="font-size:13px; color:var(--gold); font-weight:700;">${item.status} • Лот №${item.art}</div>
+      <div style="font-size:13px; color:var(--gold); font-weight:700;">${statusLabel} • Лот №${item.art}</div>
       <h2 style="margin:6px 0 12px; font-size:22px;">${item.title}</h2>
       <div style="margin-bottom:16px;">
         <span class="price-current" style="font-size:24px;">${item.price.toLocaleString('ru-RU')} ₽</span>
@@ -1105,17 +1108,12 @@
       </div>
     `;
 
-    if (item.status !== 'Продано') {
-      const actBtn = document.createElement('button');
-      actBtn.className = 'btn-submit';
-      actBtn.style.cssText = 'margin-top:0; margin-bottom:16px;';
-      actBtn.textContent = inCart ? 'Убрать из корзины' : 'Добавить в корзину';
-      actBtn.onclick = () => {
-        toggleCart(item.art);
-        openDetail(item.art);
-      };
-      rightCol.appendChild(actBtn);
-    }
+    const actBtn = document.createElement('button');
+    actBtn.id = 'detailCartBtn';
+    actBtn.className = 'btn-submit';
+    actBtn.style.cssText = 'margin-top:0; margin-bottom:16px;';
+    actBtn.onclick = () => toggleCart(item.art);
+    rightCol.appendChild(actBtn);
 
     const askBtn = document.createElement('button');
     askBtn.className = 'btn-ask-lot';
@@ -1131,7 +1129,7 @@
       ['Категория', item.type + (item.name ? ' / ' + item.name : '')],
       ['Состояние', item.condition],
       ['Металл', item.metal],
-      ['Проба', item.hallmark],
+      ['Проба', (item.metal && item.hallmark && item.hallmark !== 'Без пробы') ? item.hallmark : ''],
       ['Вес', item.weight ? item.weight + ' г' : ''],
       ['Размер', item.size],
       ['Вставка / камень', item.stone],
@@ -1187,6 +1185,9 @@
     grid.appendChild(rightCol);
     wrap.appendChild(grid);
     document.getElementById('detailModal').classList.add('open');
+
+    // Сразу синхронизируем вид кнопки с актуальным статусом и таймером
+    syncDetailCartButton(art);
   }
 
   function switchMedia(btn, type, src, photosList = [], idx = 0) {
@@ -1334,20 +1335,75 @@
     if (needRerender) applyFilters();
   }, 1000);
 
+  let currentDetailArt = null;
+
+  function syncDetailCartButton(art) {
+    if (currentDetailArt !== art) return;
+    const detailBtn = document.getElementById('detailCartBtn');
+    if (!detailBtn) return;
+
+    const item = catalogItems.find(i => i.art === art);
+    if (!item) return;
+
+    const myId = getClientBrowserId();
+    const now = Date.now();
+    const isSold = (item.status === 'Продано' || item.status === 'Продан');
+    const isMyHold = (item.status === 'Резерв 15 мин' && item.holdOwner === myId);
+    const isOtherHold = (item.status === 'Резерв 15 мин' && item.holdOwner !== myId);
+    const isPickupHold = (item.status === 'Бронь 24 ч.');
+    const isShipping = (item.status === 'В доставке');
+    const isHardReserve = (item.status === 'Резерв');
+    const inCart = cart.some(c => c.art === art) || isMyHold;
+
+    detailBtn.disabled = false;
+    detailBtn.classList.remove('in-cart');
+
+    if (isSold) {
+      detailBtn.disabled = true;
+      detailBtn.textContent = 'Лот выкуплен';
+    } else if (isOtherHold) {
+      detailBtn.disabled = true;
+      detailBtn.innerHTML = `⏳ В резерве (<span class="timer-val" data-art="${item.art}">${formatCountdown(item.holdUntil - now)}</span>)`;
+    } else if (isPickupHold) {
+      detailBtn.disabled = true;
+      detailBtn.textContent = `🎫 Бронь ${formatExpireDate(item.holdUntil)}`;
+    } else if (isShipping) {
+      detailBtn.disabled = true;
+      detailBtn.textContent = '🚚 В доставке';
+    } else if (isHardReserve) {
+      detailBtn.disabled = true;
+      detailBtn.textContent = 'Лот в резерве';
+    } else if (isMyHold) {
+      detailBtn.classList.add('in-cart');
+      detailBtn.innerHTML = `✓ В корзине (<span class="timer-val" data-art="${item.art}">${formatCountdown(item.holdUntil - now)}</span>) — Убрать`;
+    } else if (inCart) {
+      detailBtn.classList.add('in-cart');
+      detailBtn.textContent = '✓ В корзине — Убрать';
+    } else {
+      detailBtn.textContent = 'В корзину';
+    }
+  }
+
+  let holdingInProgress = {};
+
   async function toggleCart(art) {
+    if (holdingInProgress[art]) return; // Защита от двойных кликов пока идет запрос
+
     const myId = getClientBrowserId();
     const idx = cart.findIndex(c => c.art === art);
     const item = catalogItems.find(i => i.art === art);
     if (!item) return;
 
+    // Убираем из корзины и снимаем 15-минутный резерв
     if (idx > -1) {
-      cart.splice(idx, 1);
+      cart = cart.filter(c => c.art !== art); // Удаляем все возможные дубли артикула
       localStorage.setItem('komissionny_cart', JSON.stringify(cart));
       item.status = 'В наличии';
       item.holdUntil = 0;
       item.holdOwner = '';
       updateCartBadge();
       applyFilters();
+      syncDetailCartButton(art);
 
       fetch(API_URL, {
         method: 'POST',
@@ -1357,8 +1413,12 @@
       return;
     }
 
-    const btn = document.querySelector(`.btn-add[data-art="${art}"]`);
-    if (btn) { btn.disabled = true; btn.textContent = 'Бронируем...'; }
+    // Блокируем обе кнопки (на карточке в сетке и внутри открытой карточки)
+    holdingInProgress[art] = true;
+    const gridBtn = document.querySelector(`.btn-add[data-art="${art}"]`);
+    const detailBtn = (currentDetailArt === art) ? document.getElementById('detailCartBtn') : null;
+    if (gridBtn) { gridBtn.disabled = true; gridBtn.textContent = 'Бронируем...'; }
+    if (detailBtn) { detailBtn.disabled = true; detailBtn.textContent = 'Бронируем...'; }
 
     try {
       const res = await fetch(API_URL, {
@@ -1372,26 +1432,33 @@
         item.status = 'Резерв 15 мин';
         item.holdUntil = data.holdUntil;
         item.holdOwner = myId;
-        cart.push({
-          art: item.art,
-          title: item.title,
-          price: item.price,
-          weight: item.weight,
-          type: item.type,
-          name: item.name
-        });
+        if (!cart.some(c => c.art === item.art)) {
+          cart.push({
+            art: item.art,
+            title: item.title,
+            price: item.price,
+            weight: item.weight,
+            type: item.type,
+            name: item.name
+          });
+        }
         localStorage.setItem('komissionny_cart', JSON.stringify(cart));
         updateCartBadge();
         applyFilters();
+        syncDetailCartButton(art);
       } else {
         item.status = data.status || 'Резерв';
         item.holdUntil = data.holdUntil || 0;
         applyFilters();
+        syncDetailCartButton(art);
         alert('Этот лот только что забронировал другой покупатель.');
       }
     } catch (e) {
       alert('Не удалось забронировать товар. Проверьте соединение с интернетом.');
       applyFilters();
+      syncDetailCartButton(art);
+    } finally {
+      holdingInProgress[art] = false;
     }
   }
 
@@ -1645,7 +1712,7 @@
   async function submitOrder() {
     const name = document.getElementById('orderName').value.trim();
     const phone = document.getElementById('orderPhone').value.trim();
-    const extraContact = document.getElementById('orderExtraContact').value.trim();
+    const extraContact = '';
     const delivery = document.getElementById('orderDelivery').value;
     const isPochta = delivery.includes('Почтой');
 
@@ -1729,11 +1796,13 @@
         return;
       }
 
-      // Успешно оформлено: обновляем статусы в локальном списке
       const newStatus = result.isPickup ? 'Бронь 24 ч.' : 'Резерв';
+      const pickupExpireMs = result.isPickup ? (Date.now() + 24 * 60 * 60 * 1000) : 0;
+
       catalogItems.forEach(it => {
         if (artsList.includes(it.art)) {
           it.status = newStatus;
+          it.holdUntil = pickupExpireMs;
           it.ticketNum = result.ticketNumber;
         }
       });
@@ -1744,7 +1813,6 @@
       applyFilters();
       closeModal('cartModal');
 
-      // Переключаем встроенный чат на диалог этого заказа и открываем окно с талоном/сводкой
       if (result.orderChatId) {
         localStorage.setItem('komissionny_chat_id', result.orderChatId);
         if (typeof openOrderChatWindow === 'function') {
@@ -1761,7 +1829,7 @@
       btn.disabled = false;
       btn.innerText = 'Оформить заказ';
     }
-  } 
+  }
 
   function openAboutModal() {
     const html = `
