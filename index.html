@@ -1709,6 +1709,86 @@
     resBox.innerHTML = `<strong style="color:var(--gold);">Посылка 1 класса: ~${finalPrice.toLocaleString('ru-RU')} ₽ (${days})</strong><br><span style="font-size:11px; color:var(--text-muted);">${detailsStr}</span>`;
   }
 
+  function openOrderChatWindow(orderChatId, topicTitle, systemMsg) {
+    // Сохраняем активный заказ в память браузера клиента, чтобы он не потерял талон
+    localStorage.setItem('komissionny_active_order', JSON.stringify({
+      chatId: orderChatId,
+      title: topicTitle,
+      msg: systemMsg
+    }));
+
+    if (typeof openChatModal === 'function') {
+      openChatModal('', topicTitle);
+    }
+
+    const box = document.getElementById('chatMessages');
+    if (box) {
+      const ticketMatch = topicTitle.match(/№\d+/);
+      const ticketNum = ticketMatch ? ticketMatch[0] : '';
+
+      const card = document.createElement('div');
+      card.style.cssText = 'background:var(--gold-soft); border:1.5px solid var(--gold); border-radius:12px; padding:12px; margin-bottom:12px; font-size:13px; white-space:pre-line; line-height:1.45;';
+      card.textContent = systemMsg;
+
+      const actions = document.createElement('div');
+      actions.style.cssText = 'display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;';
+
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.style.cssText = 'padding:7px 12px; border-radius:8px; border:1px solid var(--gold); background:var(--surface); color:var(--gold); font-weight:700; font-size:12px; cursor:pointer;';
+      copyBtn.textContent = '📋 Скопировать талон';
+      copyBtn.onclick = () => {
+        navigator.clipboard.writeText(systemMsg);
+        copyBtn.textContent = 'Скопировано ✓';
+        setTimeout(() => copyBtn.textContent = '📋 Скопировать талон', 1500);
+      };
+      actions.appendChild(copyBtn);
+
+      if (ticketNum) {
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.style.cssText = 'padding:7px 12px; border-radius:8px; border:1px solid #ef4444; background:transparent; color:#ef4444; font-weight:700; font-size:12px; cursor:pointer;';
+        cancelBtn.textContent = 'Отменить бронь';
+        cancelBtn.onclick = async () => {
+          if (!confirm(`Вы уверены, что хотите отменить бронь по заказу ${ticketNum}? Лоты вернутся в свободную продажу.`)) return;
+          cancelBtn.disabled = true;
+          cancelBtn.textContent = 'Отменяем...';
+          try {
+            await fetch(API_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({
+                action: 'cancel_order',
+                ticketNumber: ticketNum,
+                orderChatId: orderChatId,
+                clientId: getClientBrowserId()
+              })
+            });
+            localStorage.removeItem('komissionny_active_order');
+            catalogItems.forEach(it => {
+              if (it.ticketNum === ticketNum) {
+                it.status = 'В наличии';
+                it.holdUntil = 0;
+                it.ticketNum = '';
+              }
+            });
+            applyFilters();
+            card.style.borderColor = '#ef4444';
+            card.textContent = `❌ Бронь по заказу ${ticketNum} отменена.`;
+          } catch (e) {
+            alert('Не удалось отменить бронь. Попробуйте еще раз.');
+            cancelBtn.disabled = false;
+            cancelBtn.textContent = 'Отменить бронь';
+          }
+        };
+        actions.appendChild(cancelBtn);
+      }
+
+      card.appendChild(actions);
+      box.prepend(card);
+    }
+  }
+
   async function submitOrder() {
     const name = document.getElementById('orderName').value.trim();
     const phone = document.getElementById('orderPhone').value.trim();
