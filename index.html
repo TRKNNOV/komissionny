@@ -347,6 +347,12 @@
       .map-container { height: 290px !important; min-height: 290px !important; }
     }
 
+    /* Расширенные статусы лотов и таймер бронирования */
+    .badge-timer { background: rgba(245, 158, 11, 0.92); color: #121316; font-weight: 800; }
+    .badge-pickup { background: rgba(168, 85, 247, 0.9); color: #ffffff; font-weight: 700; }
+    .badge-shipping { background: rgba(59, 130, 246, 0.9); color: #ffffff; font-weight: 700; }
+    .cart-timer-banner { background: var(--gold-soft); border: 1px solid var(--gold); color: var(--gold); padding: 8px 12px; border-radius: 10px; font-size: 13px; font-weight: 700; margin-bottom: 12px; text-align: center; }
+
   </style>
 </head>
 <body>
@@ -392,6 +398,10 @@
           <div class="drawer-row" id="drawerPhoneRow" style="display:none;">
             <span class="drawer-label">Телефон для связи</span>
             <span class="drawer-val" id="drawerPhoneVal"></span>
+          </div>
+          <div class="drawer-row" id="drawerCityPhoneRow" style="display:none;">
+            <span class="drawer-label">Городской телефон (г. Балахна)</span>
+            <span class="drawer-val" id="drawerCityPhoneVal"></span>
           </div>
           <div class="drawer-row" id="drawerFacadeRow" style="display:none;">
             <span class="drawer-label">Вход в магазин (нажмите для увеличения)</span>
@@ -467,13 +477,14 @@
     <h2 style="margin-top:0; color:var(--gold);">Ваш заказ</h2>
     <div id="cartItemsList"></div>
     <div id="cartFormWrap" style="display:none;">
-      <div style="text-align:right; font-size:18px; font-weight:800; margin-top:14px;">
+      <div class="cart-timer-banner" id="cartTimerBanner" style="display:none;"></div>
+      <div style="text-align:right; font-size:18px; font-weight:800; margin-top:6px;">
         Сумма товаров: <span style="color:var(--gold);" id="cartTotal">0 ₽</span>
       </div>
 
       <div class="form-group">
-        <label>Фамилия, Имя и Отчество получателя (полностью) *</label>
-        <input type="text" id="orderName" placeholder="Иванов Иван Иванович">
+        <label id="orderNameLabel">Ваше Имя (для бронирования) *</label>
+        <input type="text" id="orderName" placeholder="Иван">
       </div>
 
       <div class="form-group">
@@ -738,6 +749,17 @@
       pWrap.appendChild(a);
     }
 
+    const cityPhone = (siteSettings['Телефон_городской'] || '').trim();
+    if (cityPhone) {
+      document.getElementById('drawerCityPhoneRow').style.display = 'flex';
+      const cpWrap = document.getElementById('drawerCityPhoneVal');
+      cpWrap.innerHTML = '';
+      const aCity = document.createElement('a');
+      aCity.href = 'tel:' + cityPhone.replace(/[^\d+]/g, '');
+      aCity.textContent = '☎️ ' + cityPhone;
+      cpWrap.appendChild(aCity);
+    }
+
     const facadeUrl = (siteSettings['Фото_фасада'] || '').trim();
     if (facadeUrl) {
       document.getElementById('drawerFacadeRow').style.display = 'flex';
@@ -869,11 +891,19 @@
       return;
     }
 
-    const noImg = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://w3.org" width="300" height="240"><rect width="300" height="240" fill="#1a1c22"/><text x="50%" y="50%" font-size="14" text-anchor="middle" fill="#6b7280">Фото готовится</text></svg>');
+    const ns = 'http' + '://' + 'www.' + 'w3.' + 'org/2000/svg';
+    const noImg = 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="${ns}" width="300" height="240"><rect width="300" height="240" fill="#1a1c22"/><text x="50%" y="50%" font-size="14" text-anchor="middle" fill="#6b7280">Фото готовится</text></svg>`);
+    const myId = getClientBrowserId();
+    const now = Date.now();
 
     list.forEach(item => {
-      const isSold = item.status === 'Продано';
-      const inCart = cart.some(c => c.art === item.art);
+      const isSold = (item.status === 'Продано' || item.status === 'Продан');
+      const isMyHold = (item.status === 'Резерв 15 мин' && item.holdOwner === myId);
+      const isOtherHold = (item.status === 'Резерв 15 мин' && item.holdOwner !== myId);
+      const isPickupHold = (item.status === 'Бронь 24 ч.');
+      const isShipping = (item.status === 'В доставке');
+      const isHardReserve = (item.status === 'Резерв');
+      const inCart = cart.some(c => c.art === item.art) || isMyHold;
 
       const card = document.createElement('div');
       card.className = 'card' + (isSold ? ' sold' : '');
@@ -898,7 +928,21 @@
       if (item.status !== 'В наличии') {
         const st = document.createElement('span');
         st.className = 'badge-status';
-        st.textContent = item.status;
+        if (isMyHold) {
+          st.classList.add('badge-timer');
+          st.innerHTML = `⏳ Ваш резерв <span class="timer-val" data-art="${item.art}">${formatCountdown(item.holdUntil - now)}</span>`;
+        } else if (isOtherHold) {
+          st.classList.add('badge-timer');
+          st.innerHTML = `⏳ Резерв <span class="timer-val" data-art="${item.art}">${formatCountdown(item.holdUntil - now)}</span>`;
+        } else if (isPickupHold) {
+          st.classList.add('badge-pickup');
+          st.textContent = `🎫 Бронь ${formatExpireDate(item.holdUntil)}`;
+        } else if (isShipping) {
+          st.classList.add('badge-shipping');
+          st.textContent = '🚚 В доставке';
+        } else {
+          st.textContent = item.status;
+        }
         imgWrap.appendChild(st);
       }
 
@@ -961,10 +1005,20 @@
         soldTxt.style.cssText = 'font-size:12px;color:var(--text-muted);';
         soldTxt.textContent = 'Выкуплен';
         footer.appendChild(soldTxt);
+      } else if (isOtherHold || isPickupHold || isShipping || isHardReserve) {
+        const lockedTxt = document.createElement('span');
+        lockedTxt.style.cssText = 'font-size:12px;color:var(--gold);font-weight:700;';
+        lockedTxt.textContent = isShipping ? 'Отправлен' : 'Забронирован';
+        footer.appendChild(lockedTxt);
       } else {
         const btn = document.createElement('button');
         btn.className = 'btn-add' + (inCart ? ' in-cart' : '');
-        btn.textContent = inCart ? 'В корзине ✓' : 'В корзину';
+        btn.setAttribute('data-art', item.art);
+        if (isMyHold) {
+          btn.innerHTML = `В корзине (<span class="timer-val" data-art="${item.art}">${formatCountdown(item.holdUntil - now)}</span>)`;
+        } else {
+          btn.textContent = inCart ? 'В корзине ✓' : 'В корзину';
+        }
         btn.onclick = (e) => {
           e.stopPropagation();
           toggleCart(item.art);
@@ -978,6 +1032,7 @@
       grid.appendChild(card);
     });
   }
+
   function extractDriveVideoId(url) {
     if (!url) return null;
     const match = url.match(/[-\w]{25,}/);
@@ -1206,16 +1261,138 @@
     if (e.key === 'Escape') closeModal('photoZoomModal');
   });
 
-  function toggleCart(art) {
-    const idx = cart.findIndex(c => c.art === art);
-    if (idx >= 0) cart.splice(idx, 1);
-    else {
-      const item = catalogItems.find(i => i.art === art);
-      if (item) cart.push({ art: item.art, title: item.title, price: item.price, weight: item.weight, type: item.type, name: item.name });
+  function getClientBrowserId() {
+    let cid = localStorage.getItem('komissionny_client_uid');
+    if (!cid) {
+      cid = 'cli_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+      localStorage.setItem('komissionny_client_uid', cid);
     }
-    localStorage.setItem('komissionny_cart', JSON.stringify(cart));
-    updateCartBadge();
-    applyFilters();
+    return cid;
+  }
+
+  function formatCountdown(msLeft) {
+    if (msLeft <= 0) return '00:00';
+    const totalSec = Math.floor(msLeft / 1000);
+    const mins = String(Math.floor(totalSec / 60)).padStart(2, '0');
+    const secs = String(totalSec % 60).padStart(2, '0');
+    return `${mins}:${secs}`;
+  }
+
+  function formatExpireDate(ms) {
+    if (!ms) return '';
+    const d = new Date(ms);
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, '0');
+    const min = String(d.getMinutes()).padStart(2, '0');
+    return `${dd}.${mm} до ${hh}:${min}`;
+  }
+
+  // Живой секундомер на витрине и в корзине (обновляет цифры без перезагрузки)
+  setInterval(() => {
+    const now = Date.now();
+    let needRerender = false;
+
+    catalogItems.forEach(item => {
+      if ((item.status === 'Резерв 15 мин' || item.status === 'Бронь 24 ч.') && item.holdUntil > 0) {
+        const left = item.holdUntil - now;
+        if (left <= 0) {
+          item.status = 'В наличии';
+          item.holdUntil = 0;
+          item.holdOwner = '';
+          cart = cart.filter(c => c.art !== item.art);
+          localStorage.setItem('komissionny_cart', JSON.stringify(cart));
+          updateCartBadge();
+          needRerender = true;
+        } else if (item.status === 'Резерв 15 мин') {
+          document.querySelectorAll(`.timer-val[data-art="${item.art}"]`).forEach(el => {
+            el.textContent = formatCountdown(left);
+          });
+        }
+      }
+    });
+
+    const banner = document.getElementById('cartTimerBanner');
+    if (banner && cart.length > 0) {
+      let minLeft = Infinity;
+      cart.forEach(c => {
+        const found = catalogItems.find(x => x.art === c.art);
+        if (found && found.status === 'Резерв 15 мин' && found.holdUntil > now) {
+          minLeft = Math.min(minLeft, found.holdUntil - now);
+        }
+      });
+      if (minLeft < Infinity) {
+        banner.style.display = 'block';
+        banner.textContent = `⏳ Товары забронированы за вами еще на ${formatCountdown(minLeft)}`;
+      } else {
+        banner.style.display = 'none';
+      }
+    } else if (banner) {
+      banner.style.display = 'none';
+    }
+
+    if (needRerender) applyFilters();
+  }, 1000);
+
+  async function toggleCart(art) {
+    const myId = getClientBrowserId();
+    const idx = cart.findIndex(c => c.art === art);
+    const item = catalogItems.find(i => i.art === art);
+    if (!item) return;
+
+    if (idx > -1) {
+      cart.splice(idx, 1);
+      localStorage.setItem('komissionny_cart', JSON.stringify(cart));
+      item.status = 'В наличии';
+      item.holdUntil = 0;
+      item.holdOwner = '';
+      updateCartBadge();
+      applyFilters();
+
+      fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'release', art: art, clientId: myId })
+      }).catch(() => {});
+      return;
+    }
+
+    const btn = document.querySelector(`.btn-add[data-art="${art}"]`);
+    if (btn) { btn.disabled = true; btn.textContent = 'Бронируем...'; }
+
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'hold', art: art, clientId: myId })
+      });
+      const data = await res.json();
+
+      if (data.ok) {
+        item.status = 'Резерв 15 мин';
+        item.holdUntil = data.holdUntil;
+        item.holdOwner = myId;
+        cart.push({
+          art: item.art,
+          title: item.title,
+          price: item.price,
+          weight: item.weight,
+          type: item.type,
+          name: item.name
+        });
+        localStorage.setItem('komissionny_cart', JSON.stringify(cart));
+        updateCartBadge();
+        applyFilters();
+      } else {
+        item.status = data.status || 'Резерв';
+        item.holdUntil = data.holdUntil || 0;
+        applyFilters();
+        alert('Этот лот только что забронировал другой покупатель.');
+      }
+    } catch (e) {
+      alert('Не удалось забронировать товар. Проверьте соединение с интернетом.');
+      applyFilters();
+    }
   }
 
   function updateCartBadge() {
@@ -1297,9 +1474,16 @@
     const val = document.getElementById('orderDelivery').value;
     const isPochta = val.includes('Почтой');
     document.getElementById('addressGroup').style.display = isPochta ? 'block' : 'none';
+
+    const nameLbl = document.getElementById('orderNameLabel');
+    const nameInp = document.getElementById('orderName');
     if (isPochta) {
-      updatePochtaLink();
+      nameLbl.textContent = 'Фамилия, Имя и Отчество получателя (полностью) *';
+      nameInp.placeholder = 'Иванов Иван Иванович';
       recalculateDeliveryUI();
+    } else {
+      nameLbl.textContent = 'Ваше Имя (для талона бронирования) *';
+      nameInp.placeholder = 'Иван';
     }
   }
 
@@ -1463,19 +1647,28 @@
     const phone = document.getElementById('orderPhone').value.trim();
     const extraContact = document.getElementById('orderExtraContact').value.trim();
     const delivery = document.getElementById('orderDelivery').value;
+    const isPochta = delivery.includes('Почтой');
 
-    if (!name || name.split(/\s+/).length < 2) {
-      alert('Пожалуйста, укажите Фамилию, Имя и Отчество получателя полностью (требуется Почтой России)');
-      return;
+    if (isPochta) {
+      if (!name || name.split(/\s+/).length < 2) {
+        alert('Пожалуйста, укажите Фамилию, Имя и Отчество получателя полностью (требуется Почтой России)');
+        return;
+      }
+    } else {
+      if (!name) {
+        alert('Пожалуйста, укажите ваше имя для оформления брони на осмотр');
+        return;
+      }
     }
+
     if (phone.replace(/\D/g, '').length < 11) {
-      alert('Пожалуйста, укажите корректный номер телефона получателя');
+      alert('Пожалуйста, укажите корректный номер телефона');
       return;
     }
 
     let zip = '';
     let address = '';
-    if (delivery.includes('Почтой')) {
+    if (isPochta) {
       zip = document.getElementById('orderZip').value.trim();
       address = document.getElementById('orderAddress').value.trim();
       const isPR = document.getElementById('orderPosteRestante').checked;
@@ -1494,88 +1687,81 @@
 
     const btn = document.getElementById('orderSubmitBtn');
     btn.disabled = true;
-    btn.innerText = 'Отправка заказа...';
+    btn.innerText = 'Оформляем заказ...';
 
     const comment = document.getElementById('orderComment').value.trim();
     const itemsText = cart.map(c => `• Лот №${c.art}: ${c.title} (${c.price} ₽)`).join('\n');
     const total = cart.reduce((sum, c) => sum + c.price, 0);
+    const artsList = cart.map(c => c.art);
+    const myId = getClientBrowserId();
 
     try {
-      await fetch(API_URL, {
+      const res = await fetch(API_URL, {
         method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
+          clientId: myId,
+          arts: artsList,
           name,
           phone,
           extraContact,
           delivery,
           zip,
           address,
-          deliveryInfo: calculatedDeliveryText,
+          deliveryInfo: isPochta ? calculatedDeliveryText : 'Самовывоз (бронь на 24 часа)',
           items: itemsText,
           total,
           comment
         })
       });
-      cart = [];
-      localStorage.setItem('komissionny_cart', '[]');
-      updateCartBadge();
-      applyFilters();
-      closeModal('cartModal');
-      alert('Спасибо! Ваш заказ принят. Мы свяжемся с вами в ближайшее время.');
-    } catch (e) {
-      alert('Ошибка при отправке заказа. Попробуйте еще раз.');
-    } finally {
-      btn.disabled = false;
-      btn.innerText = 'Оформить заказ';
-    }
-  }
+      const result = await res.json();
 
-  async function submitOrder() {
-    const name = document.getElementById('orderName').value.trim();
-    const contact = document.getElementById('orderContact').value.trim();
-    if (!name || !contact) { alert('Пожалуйста, укажите ваше имя и контакт для связи'); return; }
+      if (!result.ok) {
+        if (result.conflictArt) {
+          cart = cart.filter(c => c.art !== result.conflictArt);
+          localStorage.setItem('komissionny_cart', JSON.stringify(cart));
+          updateCartBadge();
+          applyFilters();
+          alert(`К сожалению, время брони истекло, и лот «${result.conflictName}» (№${result.conflictArt}) только что оформил другой покупатель. Мы убрали его из корзины.`);
+        } else {
+          alert('Ошибка при оформлении заказа. Попробуйте еще раз.');
+        }
+        return;
+      }
 
-    const btn = document.getElementById('orderSubmitBtn');
-    btn.disabled = true;
-    btn.innerText = 'Отправка заказа...';
-
-    const delivery = document.getElementById('orderDelivery').value;
-    const zip = document.getElementById('orderZip').value.trim();
-    const address = document.getElementById('orderAddress').value.trim();
-    const comment = document.getElementById('orderComment').value.trim();
-
-    const fullAddress = [zip, address].filter(Boolean).join(', ');
-    const itemsText = cart.map(c => `• Лот №${c.art}: ${c.title} (${c.price} ₽)`).join('\n');
-    const total = cart.reduce((sum, c) => sum + c.price, 0);
-    const fullComment = [
-      delivery,
-      fullAddress ? 'Адрес: ' + fullAddress : '',
-      calculatedDeliveryText,
-      comment
-    ].filter(Boolean).join(' | ');
-
-    try {
-      await fetch(API_URL, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, contact, items: itemsText, total, comment: fullComment })
+      // Успешно оформлено: обновляем статусы в локальном списке
+      const newStatus = result.isPickup ? 'Бронь 24 ч.' : 'Резерв';
+      catalogItems.forEach(it => {
+        if (artsList.includes(it.art)) {
+          it.status = newStatus;
+          it.ticketNum = result.ticketNumber;
+        }
       });
+
       cart = [];
       localStorage.setItem('komissionny_cart', '[]');
       updateCartBadge();
       applyFilters();
       closeModal('cartModal');
-      alert('Спасибо! Ваш заказ принят. Мы свяжемся с вами в ближайшее время.');
+
+      // Переключаем встроенный чат на диалог этого заказа и открываем окно с талоном/сводкой
+      if (result.orderChatId) {
+        localStorage.setItem('komissionny_chat_id', result.orderChatId);
+        if (typeof openOrderChatWindow === 'function') {
+          openOrderChatWindow(result.orderChatId, `Заказ ${result.ticketNumber}`, result.systemMsg);
+        } else {
+          alert(result.systemMsg);
+        }
+      } else {
+        alert(result.systemMsg);
+      }
     } catch (e) {
-      alert('Ошибка при отправке заказа. Попробуйте еще раз.');
+      alert('Ошибка при отправке заказа. Проверьте соединение с интернетом.');
     } finally {
       btn.disabled = false;
       btn.innerText = 'Оформить заказ';
     }
-  }
+  } 
 
   function openAboutModal() {
     const html = `
