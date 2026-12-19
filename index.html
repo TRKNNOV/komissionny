@@ -705,6 +705,7 @@
       applySettingsToUI();
       populateFilters();
       applyFilters();
+      syncSavedOrdersWithCatalog();
       document.getElementById('catalogLoader').style.display = 'none';
     } catch (e) {
       document.getElementById('catalogLoader').innerText = 'Не удалось загрузить каталог. Проверьте ссылку API_URL.';
@@ -1728,6 +1729,46 @@
     localStorage.setItem('komissionny_orders_list', JSON.stringify(list));
   }
 
+  function syncSavedOrdersWithCatalog() {
+    const saved = getSavedOrders();
+    if (saved.length === 0 || catalogItems.length === 0) return;
+
+    let changed = false;
+    const updated = [];
+
+    saved.forEach(ord => {
+      const ticketMatch = ord.title.match(/№\d+/);
+      const ticketNum = ticketMatch ? ticketMatch[0] : '';
+      if (!ticketNum) {
+        updated.push(ord);
+        return;
+      }
+
+      // Ищем лоты, привязанные к этому номеру талона
+      const linkedItems = catalogItems.filter(it => it.ticketNum === ticketNum);
+
+      // Если лотов с этим номером талона больше нет (переведены в В наличии или Продано) — убираем талон
+      if (linkedItems.length === 0) {
+        changed = true;
+        return;
+      }
+
+      // Если лоты переведены в "В доставке" — обновляем статус карточки
+      const isShipping = linkedItems.some(it => it.status === 'В доставке');
+      if (isShipping && !ord.msg.includes('передан в доставку')) {
+        ord.msg = `🚚 ЗАКАЗ ${ticketNum} ПЕРЕДАН В ДОСТАВКУ\nПосылка отправлена. Трек-номер и детали доступны в переписке ниже.`;
+        changed = true;
+      }
+
+      updated.push(ord);
+    });
+
+    if (changed) {
+      localStorage.setItem('komissionny_orders_list', JSON.stringify(updated));
+      renderPinnedOrderCard(null);
+    }
+  }
+
   function renderPinnedOrderCard(orderObj) {
     const tabsBar = document.getElementById('orderTabsBar');
     const pinBox = document.getElementById('pinnedOrderCard');
@@ -1804,7 +1845,7 @@
     };
     actions.appendChild(copyBtn);
 
-    if (ticketNum) {
+    if (ticketNum && !current.msg.includes('ПЕРЕДАН В ДОСТАВКУ')) {
       const cancelBtn = document.createElement('button');
       cancelBtn.type = 'button';
       cancelBtn.style.cssText = 'padding:7px 12px; border-radius:8px; border:1px solid #ef4444; background:transparent; color:#ef4444; font-weight:700; font-size:12px; cursor:pointer;';
