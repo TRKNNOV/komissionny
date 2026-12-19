@@ -2080,7 +2080,7 @@
     messages.forEach(m => {
       const b = document.createElement('div');
       b.className = 'c-bubble ' + (m.sender === 'client' ? 'c-client' : 'c-seller');
-      b.textContent = m.text;
+      linkifySafeText(bubble, m.text);
 
       const t = document.createElement('span');
       t.className = 'c-time';
@@ -2090,6 +2090,24 @@
     });
 
     if (wasAtBottom) box.scrollTop = box.scrollHeight;
+  }
+  function linkifySafeText(containerEl, rawText) {
+    containerEl.style.whiteSpace = 'pre-line';
+    const urlRegex = /(https?:\/\/[^\s]+)/g;
+    const parts = String(rawText || '').split(urlRegex);
+    parts.forEach(part => {
+      if (part.match(/^https?:\/\//)) {
+        const a = document.createElement('a');
+        a.href = part;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.style.cssText = 'display:inline-block; margin:6px 0; padding:6px 12px; background:var(--gold); color:#121316; border-radius:8px; font-weight:700; text-decoration:none; word-break:break-all;';
+        a.textContent = '💳 Перейти к оплате (' + part.replace(/^https?:\/\//, '').split('/')[0] + ')';
+        containerEl.appendChild(a);
+      } else {
+        containerEl.appendChild(document.createTextNode(part));
+      }
+    });
   }
 
   async function sendClientChatMessage() {
