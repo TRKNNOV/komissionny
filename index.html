@@ -2080,7 +2080,7 @@
     messages.forEach(m => {
       const b = document.createElement('div');
       b.className = 'c-bubble ' + (m.sender === 'client' ? 'c-client' : 'c-seller');
-      linkifySafeText(bubble, m.text);
+      linkifySafeText(b, m.text);
 
       const t = document.createElement('span');
       t.className = 'c-time';
@@ -2145,7 +2145,7 @@
         mode: 'no-cors',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          type: 'chat_message',
+          action: 'chat',
           chatId: currentChatId,
           art: currentChatArt,
           title: currentChatTitle,
