@@ -439,6 +439,11 @@
 
   <div id="catalogLoader" class="loader">Загрузка коллекции...</div>
   <div class="grid" id="catalogGrid"></div>
+  <div id="loadMoreWrap" style="display:none; text-align:center; margin: 28px 0 10px;">
+    <button type="button" id="loadMoreBtn" onclick="showMoreItems()" style="padding: 12px 28px; border-radius: 12px; border: 1.5px solid var(--gold); background: var(--surface); color: var(--gold); font-weight: 700; font-size: 14px; cursor: pointer; transition: all 0.2s;">
+      Показать ещё
+    </button>
+  </div>
   <section class="reviews-section" id="reviewsSection">
     <div class="reviews-top-bar">
       <h2 class="reviews-heading">Отзывы покупателей <span class="rating-pill" id="avgRatingBadge">★ 5.0</span></h2>
@@ -457,6 +462,9 @@
     <div>
       <strong style="color:var(--gold);" id="footerTitle">КОМИССИОННЫЙ</strong> • <span id="footerCity">г. Балахна</span>
       <div style="font-size:12px; margin-top:4px;">Все лоты представлены в единственном экземпляре.</div>
+      <div style="font-size:11px; margin-top:6px; opacity:0.75;">
+        Разработано при участии <a href="#" onclick="window.open('https' + '://' + 'gemini.google.' + 'com', '_blank', 'noopener'); return false;" style="color:var(--gold); text-decoration:none; border-bottom:1px dashed var(--gold);">Google Gemini</a> • 2026
+      </div>
     </div>
     <div class="social-links" id="socialLinks"></div>
   </div>
@@ -857,7 +865,11 @@
     applyFilters();
   }
 
-  function applyFilters() {
+  let filteredCatalogList = [];
+  let visibleCatalogCount = 9;
+  const CATALOG_PAGE_STEP = 9;
+
+  function applyFilters(resetCount = true) {
     const q = document.getElementById('filterSearch').value.toLowerCase().trim();
     const fType = document.getElementById('filterType').value;
     const fName = document.getElementById('filterName').value;
@@ -877,7 +889,35 @@
     else if (sort === 'priceDesc') list.sort((a, b) => b.price - a.price);
 
     list.sort((a, b) => (a.status === 'Продано') - (b.status === 'Продано'));
-    renderCatalog(list);
+
+    filteredCatalogList = list;
+    if (resetCount !== false) {
+      visibleCatalogCount = CATALOG_PAGE_STEP;
+    }
+
+    renderCatalog(filteredCatalogList.slice(0, visibleCatalogCount));
+    updateLoadMoreButton();
+  }
+
+  function updateLoadMoreButton() {
+    const wrap = document.getElementById('loadMoreWrap');
+    const btn = document.getElementById('loadMoreBtn');
+    if (!wrap || !btn) return;
+
+    const remaining = filteredCatalogList.length - visibleCatalogCount;
+    if (remaining > 0) {
+      wrap.style.display = 'block';
+      const nextBatch = Math.min(CATALOG_PAGE_STEP, remaining);
+      btn.textContent = `Показать ещё ${nextBatch} (осталось ${remaining})`;
+    } else {
+      wrap.style.display = 'none';
+    }
+  }
+
+  function showMoreItems() {
+    visibleCatalogCount += CATALOG_PAGE_STEP;
+    renderCatalog(filteredCatalogList.slice(0, visibleCatalogCount));
+    updateLoadMoreButton();
   }
 
   function renderCatalog(list) {
