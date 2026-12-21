@@ -739,6 +739,12 @@
       populateFilters();
       applyFilters();
       syncSavedOrdersWithCatalog();
+      const urlParams = new URLSearchParams(window.location.search);
+      const directArt = (urlParams.get('art') || '').trim();
+      if (directArt) {
+        openDetail(directArt);
+      }
+
       document.getElementById('catalogLoader').style.display = 'none';
     } catch (e) {
       document.getElementById('catalogLoader').innerText = 'Не удалось загрузить каталог. Проверьте ссылку API_URL.';
@@ -1107,6 +1113,10 @@
     if (!item) return;
 
     currentDetailArt = art;
+    // Обновляем адрес в браузере на прямую ссылку лота (?art=...)
+    const shareUrl = window.location.origin + window.location.pathname + '?art=' + encodeURIComponent(art);
+    window.history.replaceState({ art: art }, '', shareUrl);
+
     const videoId = extractDriveVideoId(item.video);
     const firstPhoto = item.photos[0] || '';
 
@@ -1191,6 +1201,18 @@
       openChatModal(item.art, item.title);
     };
     rightCol.appendChild(askBtn);
+
+    const shareBtn = document.createElement('button');
+    shareBtn.type = 'button';
+    shareBtn.className = 'btn-ask-lot';
+    shareBtn.style.marginTop = '8px';
+    shareBtn.textContent = '🔗 Скопировать прямую ссылку на лот';
+    shareBtn.onclick = () => {
+      navigator.clipboard.writeText(shareUrl);
+      shareBtn.textContent = 'Ссылка скопирована ✓';
+      setTimeout(() => shareBtn.textContent = '🔗 Скопировать прямую ссылку на лот', 1800);
+    };
+    rightCol.appendChild(shareBtn);
 
     const rows = [
       ['Артикул', '№ ' + item.art],
@@ -2107,6 +2129,12 @@
 
   function closeModal(id) {
     document.getElementById(id).classList.remove('open');
+    if (id === 'detailModal') {
+      currentDetailArt = '';
+      if (window.location.search.includes('art=')) {
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+    }
   }
 
   let currentChatId = localStorage.getItem('komissionny_chat_id') || '';
