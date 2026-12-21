@@ -579,6 +579,8 @@
         <textarea id="orderComment" rows="2" placeholder="Пожелания по времени связи или упаковке"></textarea>
       </div>
 
+      <input type="text" id="hp_order_url" name="website" style="display:none !important;" tabindex="-1" autocomplete="off">
+
       <button class="btn-submit" id="orderSubmitBtn" onclick="submitOrder()">Оформить заказ</button>
     </div>
   </div>
@@ -621,6 +623,8 @@
         Напишите ваш вопрос ниже. Мы ответим вам прямо в этом окне, а также продублируем по указанному контакту.
       </div>
     </div>
+
+    <input type="text" id="hp_chat_url" name="website" style="display:none !important;" tabindex="-1" autocomplete="off">
 
     <div style="display:flex; gap:8px; margin-top:10px;">
       <input type="text" id="chatInputText" placeholder="Введите сообщение..." onkeydown="if(event.key==='Enter') sendClientChatMessage()">
@@ -683,6 +687,9 @@
       <input type="file" id="revPhotoInput" accept="image/*" onchange="handleReviewPhoto(event)">
       <div id="revPhotoPreview" style="margin-top:8px;"></div>
     </div>
+
+    <input type="text" id="hp_review_url" name="website" style="display:none !important;" tabindex="-1" autocomplete="off">
+
     <button class="btn-submit" id="revSubmitBtn" onclick="submitNewReview()">Отправить отзыв</button>
   </div>
 </div>
@@ -1492,7 +1499,7 @@
       item.holdUntil = 0;
       item.holdOwner = '';
       updateCartBadge();
-      applyFilters();
+      applyFilters(false);
       syncDetailCartButton(art);
 
       fetch(API_URL, {
@@ -1534,18 +1541,22 @@
         }
         localStorage.setItem('komissionny_cart', JSON.stringify(cart));
         updateCartBadge();
-        applyFilters();
+        applyFilters(false);
         syncDetailCartButton(art);
+      } else if (data.reason === 'max_holds') {
+        applyFilters(false);
+        syncDetailCartButton(art);
+        alert('В одну корзину можно забронировать не более 3 уникальных лотов одновременно. Оформите текущий заказ или освободите один из товаров.');
       } else {
         item.status = data.status || 'Резерв';
         item.holdUntil = data.holdUntil || 0;
-        applyFilters();
+        applyFilters(false);
         syncDetailCartButton(art);
         alert('Этот лот только что забронировал другой покупатель.');
       }
     } catch (e) {
       alert('Не удалось забронировать товар. Проверьте соединение с интернетом.');
-      applyFilters();
+      applyFilters(false);
       syncDetailCartButton(art);
     } finally {
       holdingInProgress[art] = false;
@@ -2051,6 +2062,7 @@
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
+          website_url: (document.getElementById('hp_order_url') || {}).value || '',
           clientId: myId,
           arts: artsList,
           name,
@@ -2279,6 +2291,7 @@
         mode: 'no-cors',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          website_url: (document.getElementById('hp_chat_url') || {}).value || '',
           action: 'chat',
           chatId: currentChatId,
           art: currentChatArt,
@@ -2456,7 +2469,8 @@
         mode: 'no-cors',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          type: 'new_review',
+          website_url: (document.getElementById('hp_review_url') || {}).value || '',
+          action: 'review',
           rating: selectedRating,
           author: author,
           city: document.getElementById('revCity').value.trim(),
