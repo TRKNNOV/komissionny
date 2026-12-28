@@ -1292,6 +1292,7 @@
     btn.classList.add('active');
     const wrap = document.getElementById('detailMainMedia');
     wrap.innerHTML = '';
+
     if (type === 'img') {
       const img = document.createElement('img');
       img.src = src;
@@ -1300,10 +1301,25 @@
       img.onclick = () => openFullPhoto(photosList.length ? photosList : [src], idx);
       wrap.appendChild(img);
     } else {
-      const ifr = document.createElement('iframe');
-      ifr.src = 'https://' + ['drive', 'google', 'com'].join('.') + '/file/d/' + src + '/preview';
-      ifr.allow = 'autoplay';
-      wrap.appendChild(ifr);
+      const video = document.createElement('video');
+      video.src = 'https://' + 'drive' + '.' + 'google' + '.' + 'com/uc?export=download&id=' + src;
+      video.autoplay = true;
+      video.muted = true;
+      video.loop = true;
+      video.playsInline = true;
+      video.controls = true;
+      video.style.cssText = 'width:100%; height:100%; object-fit:contain; background:#000; border-radius:inherit;';
+
+      // Резервный откат на iframe, если прямой поток видео недоступен в браузере
+      video.onerror = () => {
+        wrap.innerHTML = '';
+        const ifr = document.createElement('iframe');
+        ifr.src = 'https://' + 'drive' + '.' + 'google' + '.' + 'com/file/d/' + src + '/preview';
+        ifr.allow = 'autoplay';
+        wrap.appendChild(ifr);
+      };
+
+      wrap.appendChild(video);
     }
   }
 
