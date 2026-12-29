@@ -1109,10 +1109,44 @@
     });
   }
 
-  function extractDriveVideoId(url) {
+  // Распознаёт ссылки Kinescope, ВКонтакте (VK Видео), Rutube и Google Диска
+  function parseVideoEmbedUrl(rawUrl) {
+    const url = String(rawUrl || '').trim();
     if (!url) return null;
-    const match = url.match(/[-\w]{25,}/);
-    return match ? match[0] : null;
+
+    // 1. Kinescope (kinescope.io/embed/ID или kinescope.io/ID)
+    const kinMatch = url.match(/kinescope\.io\/(?:embed\/)?([a-zA-Z0-9-]{10,})/);
+    if (kinMatch) {
+      const host = 'https://' + 'kinescope' + '.' + 'io/embed/' + kinMatch[1];
+      return `${host}?autoplay=1&muted=1&loop=1`;
+    }
+
+    // 2. ВКонтакте (https://vk.com, vkvideo.ru/video-123_456 или video_ext.php)
+    if (url.includes('video_ext.php')) {
+      return url.includes('autoplay=') ? url : url + (url.includes('?') ? '&' : '?') + 'autoplay=1';
+    }
+    const vkMatch = url.match(/video(-?\d+)_(\d+)/);
+    if (vkMatch && (url.includes('vk.com') || url.includes('vk.ru') || url.includes('vkvideo.ru'))) {
+      const host = 'https://' + 'vk' + '.' + 'com/video_ext.php';
+      return `${host}?oid=${vkMatch[1]}&id=${vkMatch[2]}&hd=2&autoplay=1`;
+    }
+
+    // 3. Rutube (rutube.ru/video/ID/ или rutube.ru/shorts/ID/)
+    const rtMatch = url.match(/rutube\.ru\/(?:video|shorts|play\/embed)\/([a-zA-Z0-9]+)/);
+    if (rtMatch) {
+      const host = 'https://' + 'rutube' + '.' + 'ru/play/embed/' + rtMatch[1];
+      return `${host}?autoplay=1`;
+    }
+
+    // 4. Google Диск (на случай старых ссылок)
+    if (url.includes('https://google.com')) {
+      const gdMatch = url.match(/[-\w]{25,}/);
+      if (gdMatch) {
+        return 'https://' + 'drive' + '.' + 'google' + '.' + 'com/file/d/' + gdMatch[0] + '/preview';
+      }
+    }
+
+    return null;
   }
 
   function openDetail(art) {
@@ -1124,7 +1158,7 @@
     const shareUrl = window.location.origin + window.location.pathname + '?art=' + encodeURIComponent(art);
     window.history.replaceState({ art: art }, '', shareUrl);
 
-    const videoId = extractDriveVideoId(item.video);
+    const videoEmbedUrl = parseVideoEmbedUrl(item.video);
     const firstPhoto = item.photos[0] || '';
 
     const wrap = document.getElementById('detailContent');
@@ -1164,12 +1198,12 @@
       thumbsRow.appendChild(tBtn);
     });
 
-    if (videoId) {
+    if (videoEmbedUrl) {
       const vBtn = document.createElement('button');
       vBtn.className = 'thumb-btn';
       vBtn.style.cssText = 'color:var(--gold);font-weight:700;font-size:11px;';
       vBtn.textContent = '▶ Видео';
-      vBtn.onclick = () => switchMedia(vBtn, 'video', videoId);
+      vBtn.onclick = () => switchMedia(vBtn, 'video', videoEmbedUrl);
       thumbsRow.appendChild(vBtn);
     }
     leftCol.appendChild(thumbsRow);
@@ -1301,25 +1335,12 @@
       img.onclick = () => openFullPhoto(photosList.length ? photosList : [src], idx);
       wrap.appendChild(img);
     } else {
-      const video = document.createElement('video');
-      video.src = 'https://' + 'drive' + '.' + 'google' + '.' + 'com/uc?export=download&id=' + src;
-      video.autoplay = true;
-      video.muted = true;
-      video.loop = true;
-      video.playsInline = true;
-      video.controls = true;
-      video.style.cssText = 'width:100%; height:100%; object-fit:contain; background:#000; border-radius:inherit;';
-
-      // Резервный откат на iframe, если прямой поток видео недоступен в браузере
-      video.onerror = () => {
-        wrap.innerHTML = '';
-        const ifr = document.createElement('iframe');
-        ifr.src = 'https://' + 'drive' + '.' + 'google' + '.' + 'com/file/d/' + src + '/preview';
-        ifr.allow = 'autoplay';
-        wrap.appendChild(ifr);
-      };
-
-      wrap.appendChild(video);
+      const ifr = document.createElement('iframe');
+      ifr.src = src;
+      ifr.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
+      ifr.allowFullscreen = true;
+      ifr.style.cssText = 'width:100%; height:100%; border:none; border-radius:inherit; background:#000;';
+      wrap.appendChild(ifr);
     }
   }
 
