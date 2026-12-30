@@ -2011,9 +2011,9 @@
           applyFilters();
           renderPinnedOrderCard(null);
         } catch (e) {
-          alert('Не удалось отменить бронь. Попробуйте еще раз.');
           cancelBtn.disabled = false;
-          cancelBtn.textContent = 'Отменить бронь';
+          cancelBtn.textContent = 'Не удалось отменить, попробуйте еще раз';
+          setTimeout(() => { cancelBtn.textContent = 'Отменить бронь'; }, 3000);
         }
       };
       actions.appendChild(cancelBtn);
