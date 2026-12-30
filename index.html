@@ -2290,7 +2290,7 @@
         a.rel = 'noopener noreferrer';
         a.style.cssText = 'display:inline-block; margin:6px 0; padding:6px 12px; background:var(--gold); color:#121316; border-radius:8px; font-weight:700; text-decoration:none; word-break:break-all;';
         const btnLabel = customLabel || part.replace(/^https?:\/\//, '').split('/')[0];
-        a.textContent = '💳 Перейти к оплате (' + btnLabel + ')';
+        a.textContent = '💳 Перейти к оплате — ' + btnLabel;
         containerEl.appendChild(a);
       } else {
         containerEl.appendChild(document.createTextNode(part));
